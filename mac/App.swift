@@ -114,7 +114,7 @@ final class Game: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKScrip
             let code = CommandLine.arguments[i+1]
             guard code.range(of:"^[A-HJ-NP-Z2-9]{8}$",options:.regularExpression) != nil else { exit(3) }
             script += "$('join').click();$('code').value='\(code)';$('create').click()"
-        } else { script += "$('solo').click()" }
+        } else { script += "$('systemToggle').click()" }
         browser.evaluateJavaScript(script) { _,error in
             if let e = error { print(e);exit(1) }
             self.poll()
@@ -125,7 +125,7 @@ final class Game: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKScrip
             self.browser.evaluateJavaScript("""
                 (()=>{ if (mode==='guest') aim=768
                 return [native,mode,code,snap?.[0]||0,peers.size,$('status').textContent,typeof RTCPeerConnection,
-                        roster.filter(p=>p?.human).length,peers.get(1)?.a ?? -1] })()
+                        roster.filter(p=>p?.human).length,peers.get(1)?.a ?? -1, $('data-core')?.textContent || ''] })()
                 """) { result,error in
                 guard let a=result as? [Any], (a[0] as? Bool) == true,let m=a[1] as? String else {
                     print("No bridge",String(describing:error));exit(1)
@@ -138,9 +138,9 @@ final class Game: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKScrip
                 if m=="menu",let status=a[5] as? String, !status.hasSuffix("…") && !status.isEmpty {
                     print("Could not join",a);exit(1)
                 }
-                if (m=="solo" && self.steps>15) || (m=="host" && self.steps>20 && (a[8] as? Int)==256) ||
+                if (m=="solo" && self.steps>15 && (a[9] as? String ?? "").contains("Native")) || (m=="host" && self.steps>20 && (a[8] as? Int)==256) ||
                   (m=="guest" && (a[7] as? Int ?? 0)>1 && (a[3] as? Int ?? 0)>10) {
-                    print("PASS",m,"native steps",self.steps,"RTC",a[6],"humans",a[7],"tick",a[3])
+                    print("PASS",m,"native steps",self.steps,"RTC",a[6],"humans",a[7],"tick",a[3],"trace",a[9])
                     fflush(stdout)
                     DispatchQueue.main.asyncAfter(deadline:.now()+1.5) { exit(0) }
                 } else { self.poll() }

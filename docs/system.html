@@ -1,0 +1,846 @@
+<!DOCTYPE html><html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#11132c"><meta name="description" content="Grow a little longer, cut off your rivals and share a live snake room with friends. Up to 8 players.">
+<meta property="og:title" content="Love Snake"><meta property="og:description" content="A multiplayer snake arena. Share a link and dive in.">
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="mark.svg"><link rel="apple-touch-icon" href="icon192.png">
+<title>Love Snake · Live system</title>
+<script>if(location.host==='love_snake.akeyo.io')location.replace('https://love-snake.akeyo.io/'+location.search+location.hash)</script>
+<link rel="stylesheet" href="game.css"><link rel="stylesheet" href="scope.css">
+</head><body data-live>
+<div id="playfield">
+<canvas id="arena" aria-label="Snake arena. Turn with the arrow keys or drag. Hold space to boost."></canvas>
+<div id="corner"><button id="systemToggle" title="Live system (V)" aria-expanded="false" aria-controls="system"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="9" y="2" width="6" height="6" rx="1.5"/><rect x="2" y="16" width="6" height="6" rx="1.5"/><rect x="16" y="16" width="6" height="6" rx="1.5"/><path d="M12 8v4M5 16v-4h14v4"/></svg><span>System</span></button><button id="help" aria-label="How to play" title="How to play">?</button><button id="expand" aria-label="Full screen" title="Full screen"></button></div>
+<main id="lobby">
+<section id="front">
+ <img id="logo" src="title.svg" alt="Love Snake">
+ <p id="headline">A shared arena for up to 8 players</p>
+ <form id="start">
+ <div class="field"><button id="skin" type="button" aria-label="Choose a color" title="Choose a color"><span class="face"><i></i><i></i></span></button><input id="nickname" autocomplete="off" spellcheck="false" maxlength="16" placeholder="Your name" aria-label="Player name"><button id="shuffle" type="button" aria-label="Random name" title="Random name"></button></div>
+ <div id="swatches" hidden></div>
+ <div id="codeEntry" hidden><input id="code" placeholder="Room code or link" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="250" aria-label="Room code or link"></div>
+ <button id="create" type="submit" class="primary">Create room</button>
+ <div class="split"><button id="join" type="button">Join room</button><button id="solo" type="button">Play solo</button></div>
+ <button id="cancel" type="button" hidden>Back</button>
+ </form>
+ <p id="status" role="status"></p>
+</section>
+</main>
+<footer id="signature"><span></span>Made with Love<a id="appLink" href="Love-Snake-macOS-arm64.zip" download hidden>Mac app ↓</a></footer>
+<div id="world" hidden>
+ <div id="belt"><button id="leave" title="Leave arena" aria-label="Leave arena"></button><div class="roomGroup"><div id="roomInfo"><small id="roomLabel">Room</small><b id="room"></b></div><button id="invite" class="share" aria-label="Invite friends"></button></div></div>
+ <section id="leaders"><h3>Standings</h3><div id="scores"></div></section>
+ <div id="telemetry"><span class="heart">♥</span><b id="score">0</b><span id="best">BEST 0</span><div id="meter"><i></i></div></div>
+ <div id="guide">Move to steer <span>·</span> Hold space to boost</div>
+ <canvas id="mini" width="288" height="192" aria-label="Arena minimap"></canvas>
+ <button id="boost" aria-label="Boost"></button>
+ <div id="respawn" hidden><strong></strong><span></span></div>
+ <div id="pad" hidden><i></i></div>
+</div>
+</div>
+<aside id="system" hidden aria-label="Live system">
+ <header>
+  <h2>Live system</h2><span id="liveTag">Live</span>
+  <div class="layers"><button id="networkTab" aria-pressed="true">Flow</button><button id="rulesTab" aria-pressed="false">Rules</button></div>
+  <button id="scopeClose" aria-label="Close live system" title="Close (V)">×</button>
+ </header>
+ <section id="meters" aria-label="Measurements"></section>
+ <section id="graph" aria-label="Data flow"></section>
+ <section id="history">
+  <button id="freeze" title="Pause the trace only"></button>
+  <div id="scrub"><canvas id="marks" width="900" height="48"></canvas><input id="cursor" type="range" min="0" max="1" value="1" aria-label="Inspect recorded frame"></div>
+  <span id="offset"></span>
+ </section>
+ <div id="scopeBody">
+  <section id="replay"><canvas id="past" width="480" height="320" aria-label="Recorded arena"></canvas>
+   <div><small>RECORDED FRAME</small><strong id="moment"></strong><span id="momentData"></span><span>Game still live</span></div>
+  </section>
+  <section id="inspect">
+   <div class="inspectHead"><h3 id="functionName"></h3><button id="sourceButton" aria-expanded="false">&lt;/&gt; Source</button></div>
+   <div id="values"></div>
+   <p id="explain"></p>
+   <pre hidden id="codeView" tabindex="0"></pre>
+  </section>
+  <section id="events"><h3>Events <span class="layers" id="filter"><button aria-pressed="true">All</button><button aria-pressed="false">You</button><button aria-pressed="false">Bursts</button></span></h3><div id="records"></div></section>
+ </div>
+</aside>
+<div id="toast" role="status" hidden></div>
+<dialog id="panel"><div id="dialoghead"><h2 id="title"></h2><button id="close" aria-label="Close">×</button></div><section id="detail"></section></dialog>
+<script src="vendor/peerjs.min.js"></script><script src="vendor/qr.min.js"></script><script src="engine.js"></script><script>
+const arena=document.getElementById('arena'),ctx=arena.getContext('2d',{alpha:false})
+const mini=document.getElementById('mini'),mc=mini.getContext('2d')
+let W=0,H=0,D=1,cam=null,paper,screenZoom=1
+const mix=(a,b,t)=>a+(b-a)*t
+function circle(c,x,y,r,fill){c.beginPath();c.arc(x,y,r,0,TAU);c.fillStyle=fill;c.fill()}
+function line(c,p,w,col){c.lineWidth=w;c.strokeStyle=col;c.stroke(p)}
+function mottled(w,h,step){
+ const sky=document.createElement('canvas');sky.width=w;sky.height=h
+ const c=sky.getContext('2d'),g=c.createRadialGradient(w*.51,h*.44,8,w*.51,h*.44,Math.hypot(w,h)*.56)
+ g.addColorStop(0,'#22264b');g.addColorStop(.6,'#171a39');g.addColorStop(1,'#0c0e22')
+ c.fillStyle=g;c.fillRect(0,0,w,h)
+ const p=new Path2D()
+ for(let i=0;i<w;i+=step){p.moveTo(i,0);p.lineTo(i,h)}
+ for(let j=0;j<h;j+=step){p.moveTo(0,j);p.lineTo(w,j)}
+ line(c,p,1,'#9091de15')
+ for(let i=0;i<w;i+=step)for(let j=0;j<h;j+=step)circle(c,i,j,1.15,'#a6adff32')
+ return sky
+}
+function resize(){
+ W=arena.clientWidth;H=arena.clientHeight;D=Math.min(2,devicePixelRatio||1)
+ arena.width=W*D;arena.height=H*D
+ ctx.setTransform(D,0,0,D,0,0);paper=mottled(W,H,48)
+}
+resize();window.addEventListener('resize',resize)
+const board=mottled(2400,1600,48)
+function sparkle(c,x,y,r,color){
+ c.save();c.translate(x,y);c.scale(r,r)
+ c.fillStyle=color;c.beginPath();c.moveTo(0,-1.35)
+ for(let i=0;i<4;i++){c.quadraticCurveTo(.13,-.14,1,0);c.rotate(Math.PI/2)}
+ c.fill();c.restore()
+}
+const pellets=colors.map(col=>{
+ const sprite=document.createElement('canvas');sprite.width=sprite.height=76
+ const c=sprite.getContext('2d'),g=c.createRadialGradient(38,38,3,38,38,37)
+ g.addColorStop(0,col+'73');g.addColorStop(.42,col+'22');g.addColorStop(1,col+'00')
+ circle(c,38,38,37,g);circle(c,38,38,10,col);circle(c,35,34,3,'#ffffffbb');return sprite
+})
+function snake(c,pts,r,color,angle,time,dash,protectedNow,hero){
+ const [x,y]=pts[0],p=new Path2D()
+ p.moveTo(x,y)
+ for(let k=1;k<pts.length;k++)p.lineTo(pts[k][0],pts[k][1])
+ c.lineJoin='round';c.lineCap='round'
+ c.save()
+ if(dash||hero){c.shadowBlur=hero?12:18;c.shadowColor=color+(hero?'6a':'99')}
+ line(c,p,r*2.35,'#0b0a22')
+ c.shadowBlur=0
+ line(c,p,r*2,color)
+ line(c,p,r*2,'#13133d40')
+ c.translate(0,-r*.17);line(c,p,r*1.7,color)
+ c.translate(0,r*.17)
+ let dist=0
+ for(let k=1;k<pts.length;k++){
+  const [u,v]=pts[k],[a,b]=pts[k-1]
+  dist+=Math.hypot(u-a,v-b)
+  if(dist<r*1.52)continue
+  dist=0
+  const z=Math.atan2(v-b,u-a)
+  c.save();c.translate(u,v);c.rotate(z)
+  c.beginPath();c.moveTo(-r*.15,-r*.46);c.lineTo(r*.16,0);c.lineTo(-r*.15,r*.46)
+  c.lineWidth=r*.28;c.strokeStyle='#15143126';c.stroke();c.restore()
+ }
+ if(protectedNow){c.setLineDash([5,9]);line(c,p,r*2.22,'#f7f6ff93');c.setLineDash([])}
+ c.translate(x,y);c.rotate(angle)
+ if(Math.sin(time*.004)>-.2){
+  const tongue=new Path2D('M 1 0 L 1.94 0 L 2.25 -.21 M 1.94 0 L 2.25 .21')
+  c.save();c.scale(r,r);line(c,tongue,.14,'#ff638b');c.restore()
+ }
+ const face=(size,fill)=>{c.beginPath();c.ellipse(0,0,r*1.3*size,r*1.16*size,0,0,TAU);c.fillStyle=fill;c.fill()}
+ face(1.09,'#101128');face(1,color)
+ for(let i of [-1,1]){
+  circle(c,r*.33,r*.625*i,r*.584,'#101128')
+  circle(c,r*.33,r*.625*i,r*.495,'#fff')
+  circle(c,r*.49,r*.58*i,r*.285,'#101128')
+  circle(c,r*.585,r*.58*i-r*.09,r*.084,'#fff')
+  circle(c,-r*.37,r*.79*i,r*.157,'#f8878fab')
+ }
+ c.restore()
+}
+const decorations=[
+ [2,[-.12,.13,.03,.31,.09,-.04,.185,.15,.25,.27,.06,.26,.13,.38,.17,.46,.21,.40,.245,.36]],
+ [1,[1.1,.28,.92,.45,.99,.04,.89,.1,.78,.17,.955,.31,.86,.34,.82,.36,.79,.31,.765,.26]],
+ [4,[-.05,.89,.04,.67,.095,1.02,.18,.90,.26,.77,.035,.76,.122,.64,.165,.57,.235,.69,.265,.71]],
+ [3,[1.07,.92,.885,.83,.99,.56,.882,.58,.756,.58,.96,.81,.83,.86,.77,.88,.78,.75,.712,.72]]
+]
+function ribbon(a,t,index){
+ const out=[],small=W<800||H>W
+ for(let j=0;j<3;j++){
+  const k=j*6
+  for(let i=0;i<=55;i++){
+   const u=i/55,v=1-u,b=v*v*v,d=3*v*v*u,e=3*u*u*v,f=u*u*u
+   let x=(a[k]*b+a[k+2]*d+a[k+4]*e+a[k+6]*f)*W
+   let y=(a[k+1]*b+a[k+3]*d+a[k+5]*e+a[k+7]*f)*H
+   if(small){
+    x=(x-W/2)*.88+W/2
+    const band=Math.min(H*.215,Math.max(75,(H-440)*.43))
+    y=index<2 ? (y/H-.01)*band*1.95 : H+(y/H-1.02)*band*1.8
+   }
+   const q=t*.00073+i*.036+j*1.98+index*1.7
+   x+=Math.cos(q)*Math.min(16,W*.015);y+=Math.sin(q*1.35)*Math.min(15,H*.012)
+   out.push([x,y])
+  }
+ }
+ return out.reverse()
+}
+function lobbyPaint(t){
+ ctx.drawImage(paper,0,0)
+ let seed=246813
+ const roll=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296)
+ for(let i=0;i<135;i++){
+  let x=roll()*W,y=roll()*H,b=roll(),d=Math.abs(x-W*.5)
+  if(d<W*.235&&y>H*.1&&y<H*.86)continue
+  const r=1+Math.sin(t*.002+i)*.14
+  if(i%6===0)sparkle(ctx,x,y,(4+b*7)*r,colors[i%7])
+  else if(i%4===0){let k=(17+b*30)*r;ctx.drawImage(pellets[i%8],x-k/2,y-k/2,k,k)}
+  else circle(ctx,x,y,r*(.65+b*1.7),'#a6bbff70')
+ }
+ decorations.forEach(([col,curve],i)=>{
+  const pts=ribbon(curve,t,i),a=pts[0],b=pts[4]
+  const radius=Math.min(W<800?W*.035:W*.023,H*.037,34)
+  snake(ctx,pts,radius,colors[col],Math.atan2(a[1]-b[1],a[0]-b[0]),t+1500*i,false,false,true)
+ })
+}
+function render(s,prev,blend,id,roster,t){
+ const h=base(id),x=s[h+9]/10,y=s[h+10]/10
+ const scale=Math.max(.44,Math.min(1.52,Math.max(W/1610,H/1080)))
+ if(!cam||cam.life!==s[h+12])cam={x,y,life:s[h+12]}
+ const k=Math.min(1,((t-cam.last)||17)/84);cam.last=t
+ cam.x=mix(cam.x,x,k);cam.y=mix(cam.y,y,k)
+ screenZoom=scale
+ ctx.fillStyle='#0a0c1c';ctx.fillRect(0,0,W,H)
+ ctx.save();ctx.translate(W/2,H/2);ctx.scale(scale,scale);ctx.translate(-cam.x,-cam.y)
+ ctx.drawImage(board,0,0)
+ ctx.lineWidth=5;ctx.strokeStyle='#8077ba';ctx.strokeRect(0,0,2400,1600)
+ ctx.setLineDash([12,26]);ctx.lineWidth=2;ctx.strokeStyle='#b3aeeb88';ctx.strokeRect(8,8,2384,1584);ctx.setLineDash([])
+ const dx=W/scale/2+45,dy=H/scale/2+45
+ for(let j=FOOD;j<SIZE;j+=3){
+  const px=s[j]/10,py=s[j+1]/10
+  if(Math.abs(px-cam.x)>dx||Math.abs(py-cam.y)>dy)continue
+  const col=(j*13)%8,r=(s[j+2]===1?17:30)*(1+.1*Math.sin(j+t*.003))
+  ctx.drawImage(pellets[col],px-r,py-r,r*2,r*2)
+  if(s[j+2]>1)sparkle(ctx,px,py,r*.32,'#fffbe3')
+ }
+ for(let j=1;j<=CAP;j++){
+  const i=(j+id)%CAP,b=base(i),identity=roster[i]
+  if(!s[b]||!identity)continue
+  const col=colors[identity.color],len=s[b+2]
+  if(s[b+1]){
+   let age=72-s[b+1]
+   if(age<24)for(let q=0;q<24;q++){const a=q*TAU/24,d=age*(1+q%4);circle(ctx,s[b+9]/10+Math.cos(a)*d,s[b+10]/10+Math.sin(a)*d,4-age/6,col)}
+   continue
+  }
+  const pts=[],prior=prev&&prev[b]&&prev[b+12]===s[b+12]&&!prev[b+1]
+  for(let m=0;m<len;m++){
+   const pos=b+16+m*2
+   const tween=prior&&m<prev[b+2]
+   pts.push([(tween?mix(prev[pos],s[pos],blend):s[pos])/10,(tween?mix(prev[pos+1],s[pos+1],blend):s[pos+1])/10])
+  }
+  const [u,v]=pts[0]
+  const r=11+Math.min(2.4,s[b+3]/42)
+  snake(ctx,pts,r,col,s[b+5]*TAU/1024,t,s[b+14],s[b+13]>0,false)
+  ctx.save()
+  ctx.font='700 15px Space,system-ui';ctx.textAlign='center';ctx.lineWidth=4;ctx.strokeStyle='#101128'
+  const name=i===id?'You':identity.name
+  ctx.strokeText(name,u,v-27);ctx.fillStyle=i===id?col:'#fffbf4';ctx.fillText(name,u,v-27)
+  ctx.restore()
+ }
+ ctx.restore()
+}
+function radar(s,id,roster){
+ mc.clearRect(0,0,288,192)
+ mc.strokeStyle='#adb5f058';mc.lineWidth=2
+ const w=Math.min(288,W/screenZoom*.12),h=Math.min(192,H/screenZoom*.12)
+ mc.strokeRect(cam.x*.12-w/2,cam.y*.12-h/2,w,h)
+ for(let i=0;i<CAP;i++){
+  const b=base(i)
+  if(!s[b]||s[b+1])continue
+  if(i===id)circle(mc,s[b+9]*.012,s[b+10]*.012,11,'#fff')
+  circle(mc,s[b+9]*.012,s[b+10]*.012,i===id?8:5,colors[roster[i]?.color??i])
+ }
+}
+</script><script>
+'use strict'
+// Optional, low-rate playtest path for pairs that cannot open a data channel.
+// One non-retained QoS 0 snapshot per room, shared by all relayed guests.
+// Treat the public MQTT sandbox as untrusted. Never publish plain game data.
+function gameRelay(room,host,onConnection,onError){
+ const utf=new TextEncoder(),str=new TextDecoder(),random=n=>crypto.getRandomValues(new Uint8Array(n))
+ const hex=b=>Array.from(b,x=>x.toString(16).padStart(2,'0')).join('')
+ const id=hex(random(8)),links=new Map()
+ const join=(...parts)=>{
+  const bytes=new Uint8Array(parts.reduce((n,x)=>n+x.length,0))
+  let p=0;for(const part of parts){bytes.set(part,p);p+=part.length}
+  return bytes
+ }
+ const field=s=>{const b=utf.encode(s);return join([b.length>>8,b.length&255],b)}
+ let ws,key,inTopic,outTopic,ended=false,subscribed=false,clock,guestLink,tx=0
+ let reading=Promise.resolve(),writing=Promise.resolve(),partial=new Uint8Array(),queued=0
+ const prefix='love-snake/v2/'
+ function mqtt(type,body){
+  if(ended||ws.readyState!==1)return
+  let n=body.length,head=[type]
+  do{let v=n%128;n=Math.floor(n/128);head.push(n?v|128:v)}while(n)
+  ws.send(join(head,body))
+ }
+ function send(to,msg){
+  if(!subscribed||ended||ws.bufferedAmount>24000)return
+  const binary=msg instanceof ArrayBuffer
+  const data=join(utf.encode(to),[binary?1:0],binary?new Uint8Array(msg):utf.encode(msg))
+  const iv=random(12)
+  const header=new Uint8Array(8)
+  const v=new DataView(header.buffer)
+  v.setUint32(0,Math.floor(Date.now()/1000));v.setUint32(4,++tx)
+  writing=writing.then(async()=>{
+   if(ended)return
+   const box=await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:utf.encode(outTopic)},key,join(header,data))
+   mqtt(48,join(field(outTopic),iv,new Uint8Array(box)))
+  }).catch(lost)
+  return true
+ }
+ function makeLink(peer){
+  let events={},lastAim='',lastSent=0
+  const c={open:true,relay:true,heard:Date.now(),seq:0,
+   on(k,f){(events[k]??=[]).push(f);return c},
+   emit(k,m){for(const f of events[k]||[])f(m)},
+   send(msg){
+    if(!c.open||msg instanceof ArrayBuffer)return
+    if(!host&&msg.includes('"turn"')){
+     const now=performance.now()
+     if(now-lastSent<100||(lastAim===msg&&now-lastSent<850))return
+     lastSent=now;lastAim=msg
+    }
+    send(peer,msg)
+   },
+   close(notify=true){
+    if(!c.open)return
+    if(notify)send(peer,'bye')
+    c.open=false;links.delete(peer);c.emit('close')
+   }}
+  links.set(peer,c)
+  onConnection(c)
+  c.emit('open')
+  return c
+ }
+ async function receive(body){
+  if(body.length<53||body.length>7400||ended)return
+  let b
+  try{
+   b=new Uint8Array(await crypto.subtle.decrypt({name:'AES-GCM',iv:body.slice(0,12),additionalData:utf.encode(inTopic)},key,body.slice(12)))
+  }catch{return}
+  if(ended||b.length<25)return
+  const view=new DataView(b.buffer)
+  if(Math.abs(Date.now()/1000-view.getUint32(0))>90)return
+  const seq=view.getUint32(4),peer=str.decode(b.subarray(8,24)),all=peer==='0000000000000000'
+  if(!/^[a-f0-9]{16}$/.test(peer)||(!host&&peer!==id&&!all)||(host&&(b[24]||all)))return
+  const msg=b[24]?b.slice(25).buffer:str.decode(b.subarray(25))
+  let c=host?links.get(peer):guestLink
+  if(host&&!c&&links.size<10&&msg.length<300&&msg.startsWith('{"t":"hello"'))c=makeLink(peer)
+  if(!c?.open||seq<=c.seq)return
+  c.seq=seq;c.heard=Date.now()
+  if(msg==='bye')c.close(false)
+  else c.emit('data',msg)
+ }
+ function processPacket(type,b){
+  if(type===32){
+   if(b.length!==2||b[1])return lost()
+   mqtt(130,join([0,1],field(inTopic),[0]))
+  }else if(type===144){
+   if(b[2]!==0)return lost()
+   subscribed=true
+   if(!host)guestLink=makeLink(id)
+  }else if(type===48&&subscribed){
+   const n=(b[0]<<8)+b[1]
+   if(n!==inTopic.length||str.decode(b.subarray(2,2+n))!==inTopic||queued>32)return
+   queued++
+   reading=reading.then(()=>receive(b.subarray(n+2))).catch(()=>{}).finally(()=>queued--)
+  }
+ }
+ function parse(buffer){
+  if(!(buffer instanceof ArrayBuffer)||buffer.byteLength>65536)return lost()
+  partial=join(partial,new Uint8Array(buffer))
+  while(partial.length>1){
+   let n=0,i=1,m=1,x
+   do{
+    if(i===partial.length)return
+    if(i>3)return lost()
+    x=partial[i++];n+=(x&127)*m;m*=128
+   }while(x&128)
+   if(n>9000)return lost()
+   if(partial.length<i+n)return
+   const p=partial;partial=p.slice(i+n);processPacket(p[0],p.subarray(i,i+n))
+  }
+ }
+ function close(){
+  if(ended)return
+  ended=true;clearInterval(clock)
+  for(const c of links.values())c.close(false)
+  ws?.close()
+ }
+ function lost(){
+  if(ended)return
+  close();onError()
+ }
+ async function start(){
+  const digest=async tag=>new Uint8Array(await crypto.subtle.digest('SHA-256',utf.encode(prefix+tag+'/'+room)))
+  const namespace=prefix+hex((await digest('topic')).slice(0,16))
+  key=await crypto.subtle.importKey('raw',await digest('frame'),'AES-GCM',false,['encrypt','decrypt'])
+  if(ended)return
+  inTopic=namespace+(host?'/i':'/o')
+  outTopic=namespace+(host?'/o':'/i')
+  ws=new WebSocket('wss://broker.emqx.io:8084/mqtt','mqtt')
+  ws.binaryType='arraybuffer'
+  ws.onopen=()=>mqtt(16,join(field('MQTT'),[4,2,0,45],field('ls-'+id)))
+  ws.onmessage=e=>parse(e.data)
+  ws.onclose=ws.onerror=lost
+  let age=0
+  clock=setInterval(()=>{
+   age++
+   if(!subscribed&&age>12)return lost()
+   if(age%20===0)mqtt(192,[])
+   if(host)for(const c of links.values())if(Date.now()-c.heard>14000)c.close()
+  },1000)
+ }
+ start().catch(lost)
+ function leave(){
+  if(ended)return
+  if(links.size)send(host?'0000000000000000':id,'bye')
+  writing.finally(close)
+ }
+ return {close:leave,frame:buf=>{if(host&&links.size)return send('0000000000000000',buf)}}
+}
+</script><script>
+'use strict'
+const $=id=>document.getElementById(id)
+const paths={
+ expand:'M4 10V4H10M14 4H20V10M20 14V20H14M10 20H4V14',
+ dice:'M5 3H19Q21 3 21 5V19Q21 21 19 21H5Q3 21 3 19V5Q3 3 5 3ZM8 8H8.1M12 12H12.1M16 16H16.1',
+ users:'M9 12A4 4 0 1 0 9 4A4 4 0 1 0 9 12M2 20V18Q2 14 9 14T16 18V20M16 4Q22 8 16 12M18 14Q22 15 22 19',
+ arrow:'M5 12H19M13 6L19 12L13 18',left:'M19 12H5M11 6L5 12L11 18',
+ link:'M10 14L14 10M9 7L12 4A5.5 5.5 0 0 1 20 12L17 15M15 17L12 20A5.5 5.5 0 0 1 4 12L7 9',
+ play:'M6 4L20 12L6 20Z',boost:'M14 2L4 14H11L10 22L20 10H13Z'
+}
+const icon=(name,size=19)=>'<svg aria-hidden="true" viewBox="0 0 24 24" width="'+size+'" height="'+size+'" stroke="currentColor" fill="'+(['play','boost'].includes(name)?'currentColor':'none')+'" stroke-width="'+(name==='dice'?2.8:2.3)+'" stroke-linecap="round" stroke-linejoin="round"><path d="'+paths[name]+'"/></svg>'
+const nicknames=['Mochi','Wiggle','Luma','Orbit','Pickle','Nori','Pepper','Ziggy','Boba','Roo','Nova','Pico','Kiki','Fig','Miso','Mango','Socks','Cosmo']
+const randomName=()=>nicknames[Math.floor(Math.random()*nicknames.length)]+Math.floor(10+Math.random()*90)
+const clean=x=>typeof x==='string'?x.replace(/[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/g,'').trim().slice(0,16):''
+const alphabet='ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
+const makeRoom=()=>Array.from(crypto.getRandomValues(new Uint8Array(8)),v=>alphabet[v%32]).join('')
+function readCode(s){
+ const part=s.split(/#room=|\?room=|#|room\//i).at(-1).replace(/[-\s]/g,'').toUpperCase()
+ return /^[A-HJ-NP-Z2-9]{8}$/.test(part)?part:''
+}
+const showCode=s=>s.slice(0,4)+'-'+s.slice(4)
+const origin='https://love-snake.akeyo.io/'
+const shareURL=()=>origin+'#room='+code
+const prefix='love-snake-26a-'
+const stored=()=>{try{return JSON.parse(localStorage.getItem('love-snake.profile')||'{}')||{}}catch{return {}}}
+const profile=stored()
+$('appLink').hidden=native||!navigator.platform.startsWith('Mac')
+let fillBots=true,relay=null,fallbackTimer,usingRelay=false
+const forceRelay=new URLSearchParams(location.search).get('transport')==='relay'
+let color=Number.isInteger(profile.color)&&colors[profile.color]?profile.color:0
+let best=Number.isInteger(profile.best)?profile.best:0
+$('nickname').value=clean(profile.name)||randomName()
+function save(){try{localStorage.setItem('love-snake.profile',JSON.stringify({color,name:clean($('nickname').value),best}))}catch{}}
+var scopeView
+let trace=null
+let mode='menu',code='',self=0,owner=null,conn=null,local=null,peers=new Map(),roster=[],serial=0,simTimer,liveSince=0,lastFrame=0,lastDraw=0,lastUI=0,old=null,snap=null
+let aim=-1,press=false,held=new Set(),finger=null,lastInput=0,waiting=null,busy=false,actions=[],timer,toastTime,connectionTime=0,lastDeath=0,stepCount=0,didGuide=false,joining=false
+const prefersCalm=matchMedia('(prefers-reduced-motion: reduce)').matches
+function toast(str){
+ clearTimeout(toastTime);$('toast').textContent=str;$('toast').hidden=false;toastTime=setTimeout(()=>$('toast').hidden=true,2800)
+}
+function modal(title,html){
+ $('title').textContent=title;$('detail').innerHTML=html;if(!$('panel').open)$('panel').showModal()
+ held.clear();press=false
+}
+function closePanel(){$('panel').close()}
+function setSkin(i){
+ color=i;document.documentElement.style.setProperty('--skin',colors[i]);$('swatches').hidden=true
+ $('swatches').querySelectorAll('button').forEach((b,j)=>b.className=j===i?'chosen':'')
+}
+$('swatches').innerHTML=colors.map((v,i)=>'<button type="button" aria-label="Color '+(i+1)+'" style="background:'+v+'"></button>').join('')
+$('swatches').querySelectorAll('button').forEach((b,i)=>b.onclick=()=>setSkin(i))
+setSkin(color)
+$('skin').onclick=()=>$('swatches').hidden=!$('swatches').hidden
+$('shuffle').innerHTML=icon('dice',23);$('shuffle').onclick=()=>$('nickname').value=randomName()
+$('expand').innerHTML=icon('expand',20)
+$('expand').onclick=async()=>{try{if(native){await bridge.postMessage({op:'fullscreen'});return}if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{toast('Use your browser’s full-screen control.')}}
+$('help').onclick=()=>modal('How to play','<p><b>Steer</b> with your mouse, arrow keys or WASD. On a phone, drag anywhere to turn.</p><p><b>Boost</b> with space, a held mouse button or the lightning button. Let go to recharge.</p><p>Collect sparks and grow. Make other snakes hit your trail. Your own trail is safe. Head-on collisions burst both snakes. You bounce off walls and respawn after a crash.</p><p><b>Rooms</b> support up to eight people. Bots fill spare seats. Anyone with the code can enter. The host keeps the room alive. Keep that tab open.</p><p>Rooms use PeerJS Cloud and WebRTC. Peers may see connection information. If direct play fails, the game can send encrypted game data via the public EMQX test broker. This experimental route may be slower or unavailable. Pick a nickname. Solo play needs no signaling.</p>'+(native?'':'<p>Add the game to your home screen from your browser. You can play solo offline after the first full load.</p><a class="download" href="Love-Snake-macOS-arm64.zip" download>Download for Mac · Apple silicon</a><p class="fine">Local build with an ad hoc signature. macOS may block this download.</p>'))
+$('close').onclick=closePanel
+$('panel').onclick=e=>{if(e.target===$('panel')){const r=$('panel').getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)closePanel()}}
+$('leave').innerHTML=icon('left',21)
+$('leave').onclick=()=>{
+ modal('Leave the arena?',mode==='host'?'<p>This will close the room for everyone.</p>':'<p>Your personal best stays on this device.</p>')
+ $('detail').insertAdjacentHTML('beforeend','<button id="confirm" class="primary">Leave arena</button><button id="stay">Keep playing</button>')
+ $('confirm').onclick=()=>quit();$('stay').onclick=closePanel
+}
+$('boost').innerHTML=icon('boost',34)
+$('invite').innerHTML=icon('link')+'<span>Invite</span>'
+function updateCount(){
+ if($('count'))$('count').textContent=roster.filter(p=>p?.human).length+' of 8 players'
+}
+function setBots(on){
+ fillBots=on
+ const key=serial
+ actions.push(async()=>{
+  for(let i=1;i<6;i++){
+   if(key!==serial)return
+   if(roster[i]?.human||peers.has(i))continue
+   await local.seat(i,on?2:0)
+   if(key!==serial)return
+   roster[i]=on?robot(i):null
+  }
+  list()
+ })
+}
+function drawInvite(url){
+ if(typeof LoveQR!=='function')return
+ const qr=LoveQR(0,'M')
+ qr.addData(url);qr.make()
+ const c=$('qr'),n=qr.getModuleCount()
+ c.width=c.height=(n+8)*5
+ const pen=c.getContext('2d')
+ pen.fillStyle='white';pen.fillRect(0,0,c.width,c.height)
+ pen.fillStyle='#11132c'
+ for(let y=0;y<n;y++)for(let x=0;x<n;x++)if(qr.isDark(y,x))pen.fillRect((x+4)*5,(y+4)*5,5,5)
+ c.hidden=false
+}
+$('invite').onclick=()=>{
+ const url=shareURL()
+ modal('Invite friends','<div class="ticket"><canvas hidden id="qr" aria-label="Scan to join"></canvas><div><small>ROOM CODE</small><div class="big">'+showCode(code)+'</div><p id="count"></p></div></div><input id="linkField" readonly aria-label="Invite link"><button id="copy" class="primary">Copy invite link</button>'+(navigator.share?'<button id="systemShare">Share…</button>':'')+(mode==='host'?'<label class="switch"><input type="checkbox" id="bots">Fill spare seats with bots</label>':'')+'<p class="fine">Scan the code or share the link. Anyone with it can join. The room closes when the host leaves.</p>')
+ $('linkField').value=url;$('linkField').onclick=()=>$('linkField').select()
+ updateCount()
+ if($('bots')){
+  $('bots').checked=fillBots
+  $('bots').onchange=e=>setBots(e.target.checked)
+ }
+ drawInvite(url)
+ $('copy').onclick=async()=>{
+  try{if(native)await bridge.postMessage({op:'copy',text:url});else await navigator.clipboard.writeText(url);$('copy').textContent='Copied!'}
+  catch{$('linkField').select();$('copy').textContent=document.execCommand('copy')?'Copied!':'Select the link and copy'}
+ }
+ if($('systemShare'))$('systemShare').onclick=()=>navigator.share({title:'Love Snake',text:'Join my Love Snake room',url}).catch(()=>{})
+}
+function joinUI(on,room=''){
+ joining=on;$('codeEntry').hidden=!on;$('code').value=room?showCode(room):''
+ $('cancel').hidden=!on;document.querySelector('.split').hidden=on
+ $('status').textContent=''
+ $('headline').textContent=on?'Join a friend’s arena':'A shared arena for up to 8 players'
+ $('create').innerHTML=on?'Join room '+icon('arrow',23):icon('users',24)+'Create room'
+}
+function spinner(on){
+ busy=on
+ for(const el of $('start').querySelectorAll('input,button'))el.disabled=on&&el.id!=='cancel'
+ if(on){$('cancel').hidden=false;$('status').textContent=joining?'Connecting to the host…':'Opening the arena…'}
+}
+function quit(message=''){
+ scopeView?.leave()
+ serial++;clearInterval(simTimer);clearTimeout(timer);clearTimeout(fallbackTimer);relay?.close();relay=null;usingRelay=false
+ mode='menu';closePanel();$('world').hidden=true;$('lobby').hidden=false;$('signature').hidden=false
+ const p=owner;owner=null;conn=null;peers.clear();p?.destroy();hud.key=''
+ aim=-1;press=false;held.clear();finger=null;$('pad').hidden=true
+ snap=old=local=cam=null;actions=[];roster=[];waiting=null;self=0;lastInput=0;lastDeath=0;stepCount=0
+ code='';fillBots=true;spinner(false);joinUI(false);$('status').textContent=message
+ try{history.replaceState(null,'',location.pathname)}catch{}
+}
+function fail(message){quit(message||'We lost the connection. Try again.')}
+function enter(kind){
+ mode=kind;spinner(false);clearTimeout(timer);clearTimeout(fallbackTimer);$('status').textContent=''
+ $('lobby').hidden=$('signature').hidden=true;$('world').hidden=false
+ $('roomLabel').textContent=kind==='solo'?'Arena':kind==='host'?'Hosting':usingRelay?'Relay':'Room'
+ $('room').textContent=code?showCode(code):'Solo'
+ $('invite').hidden=kind==='solo';$('respawn').hidden=true;$('guide').hidden=false
+ $('guide').textContent=matchMedia('(pointer:coarse)').matches?'Drag to steer · Hold ⚡ to boost':'Move or use arrows to steer · Hold space to boost'
+ liveSince=performance.now();lastUI=0;didGuide=false
+ scopeView?.entered()
+ if(code)try{history.replaceState(null,'','#room='+code)}catch{}
+}
+function statusMsg(e){
+ if(e.type==='peer-unavailable')return 'Room not found. Check the code or ask the host to reopen it.'
+ if(e.type==='unavailable-id')return 'That room code was taken. Create a new room.'
+ return 'Could not establish an online room. Try a different network or play solo.'
+}
+function write(c,msg){
+ try{if(c?.open){c.send(typeof msg==='string'||msg instanceof ArrayBuffer?msg:JSON.stringify(msg));return true}}
+ catch{c?.close()}
+ return false
+}
+const bots=['Noodle','Mochi','Peach','Jelly','Wisp','Kiwi','Pip','Zuzu']
+const robot=i=>({name:bots[i],human:false,color:i})
+function human(name,wish,index){
+ let shade=Number.isInteger(wish)&&colors[wish]?wish:index
+ const used=new Set(roster.filter((r,j)=>j!==index&&r?.human).map(r=>r.color))
+ if(used.has(shade))shade=colors.findIndex((v,k)=>!used.has(k))
+ return {name:clean(name)||'Player',human:true,color:shade}
+}
+function recolor(){
+ const used=new Set(roster.filter(n=>n?.human).map(n=>n.color))
+ for(const n of roster)if(n&&!n.human){
+  if(used.has(n.color))n.color=colors.findIndex((v,i)=>!used.has(i))
+  used.add(n.color)
+ }
+}
+function list(){
+ recolor();updateCount()
+ for(const [i,d] of peers)write(d.link,{t:'seats',you:i,roster})
+}
+function accept(c,key){
+ if(peers.size>=7){c.on('open',()=>{write(c,{t:'full'});setTimeout(()=>c.close(),600)});return}
+ let id=-1,control=null,closed=false
+ const expire=setTimeout(()=>{if(id<0)c.close()},12000)
+ c.on('data',data=>{
+  if(key!==serial||closed||typeof data!=='string'||data.length>300)return
+  let m;try{m=JSON.parse(data)}catch{return}
+  if(!m||typeof m!=='object')return
+  if(m.t==='hello'&&id===-1){
+   id=roster.findIndex((r,i)=>i>0&&!r?.human&&!peers.has(i))
+   if(id<0){write(c,{t:'full'});setTimeout(()=>c.close(),500);return}
+   clearTimeout(expire)
+   control={link:c,a:-1,dash:false,heard:0,ready:false};peers.set(id,control)
+   const seat=id
+   actions.push(async()=>{
+    if(key!==serial||closed)return
+    await local.seat(seat,1)
+    if(key!==serial||closed)return
+    roster[seat]=human(m.name,m.color,seat);control.ready=true
+    list();write(c,packet(local.state));toast(roster[seat].name+' joined')
+   })
+  }else if(control&&m.t==='turn'&&Number.isInteger(m.a)&&m.a>=-1&&m.a<1024){
+   control.a=m.a;control.dash=m.boost===true;control.heard=performance.now();trace?.remote()
+  }
+ })
+ function drop(){
+  clearTimeout(expire);if(closed)return;closed=true
+  if(key!==serial||id<1||peers.get(id)!==control)return
+  peers.delete(id)
+  actions.push(async()=>{
+   if(key!==serial)return
+   const present=roster[id]
+   const botSeat=id<6&&fillBots
+   await local.seat(id,botSeat?2:0)
+   if(key!==serial)return
+   roster[id]=botSeat?robot(id):null;list()
+   if(present?.human)toast(present.name+' left')
+  })
+ }
+ c.on('close',drop);c.on('error',drop)
+}
+function admit(c,key,me){
+ conn=c
+ c.on('open',()=>{
+  const hello=()=>{
+   if(key!==serial||conn!==c||!c.open||mode!=='menu')return
+   write(c,{t:'hello',...me})
+   if(c.relay)setTimeout(hello,1700)
+  }
+  hello()
+ })
+ c.on('data',receive)
+ function receive(data){
+  if(key!==serial||conn!==c)return
+  if(data instanceof Blob){data.arrayBuffer().then(buf=>receive(buf)).catch(()=>{});return}
+  if(data instanceof ArrayBuffer){
+   const f=unpack(data)
+   if(!f||!roster[self]||f[base(self)]!==1)return
+   if(mode!=='guest')enter('guest')
+   old=snap;snap=f;lastFrame=performance.now();trace?.sample(null,data.byteLength);return
+  }
+  if(typeof data!=='string'||data.length>2048)return
+  let m;try{m=JSON.parse(data)}catch{return}
+  if(m?.t==='full'){fail('That room has eight players. Try another.');return}
+  if(m?.t!=='seats'||!Array.isArray(m.roster)||m.roster.length!==CAP||!Number.isInteger(m.you)||m.you<1||m.you>=CAP)return
+  if(m.roster.some(s=>s&&(!Number.isInteger(s.color)||!colors[s.color]||!clean(s.name))))return
+  self=m.you;roster=m.roster.map(s=>s?{name:clean(s.name),color:s.color,human:!!s.human}:null);updateCount()
+ }
+ const gone=()=>{
+  if(key!==serial||conn!==c)return
+  if(!c.relay&&mode==='menu'){fallback(key,me);return}
+  fail('The host left or the connection closed.')
+ }
+ c.on('close',gone);c.on('error',gone)
+}
+function fallback(key,me){
+ if(key!==serial||mode!=='menu'||usingRelay)return
+ usingRelay=true
+ const oldLink=conn;conn=null;oldLink?.close()
+ $('status').textContent='Trying the encrypted relay…'
+ relay=gameRelay(code,false,c=>admit(c,key,me),()=>{
+  if(key===serial)fail('Could not reach the room. Check the code or try a different network.')
+ })
+}
+function standby(key){
+ if(key!==serial||mode!=='host')return
+ relay=gameRelay(code,true,c=>accept(c,key),()=>{
+  if(key===serial)setTimeout(()=>standby(key),45000)
+ })
+}
+async function begin(kind,room=''){
+ if(busy)return
+ const key=++serial
+ const me={name:clean($('nickname').value)||randomName(),color}
+ $('nickname').value=me.name;save();spinner(true);code=room
+ if(kind==='host')code=makeRoom()
+ timer=setTimeout(()=>{if(key===serial)fail('The room took too long to connect. Try another network or solo play.')},22000)
+ try{
+  if(kind!=='guest'){
+   const fresh=await makeArena(Math.floor(Math.random()*99990))
+   if(key!==serial)return
+   local=fresh;roster=Array.from({length:8},(_,i)=>i===0?human(me.name,color,0):i<6?robot(i):null);recolor()
+   snap=local.state.slice();lastFrame=performance.now()
+  }
+  if(kind==='solo'){enter('solo');clock(key);return}
+  if(kind==='guest'&&(forceRelay||typeof RTCPeerConnection==='undefined')){fallback(key,me);return}
+  if(typeof Peer!=='function'||typeof RTCPeerConnection==='undefined')throw Error('No WebRTC')
+  const peer=kind==='host'?new Peer(prefix+code):new Peer()
+  owner=peer
+  peer.on('open',()=>{
+   if(key!==serial||mode!=='menu')return
+   if(kind==='host'){enter('host');clock(key);standby(key)}
+   else if(!usingRelay){
+    fallbackTimer=setTimeout(()=>fallback(key,me),4800)
+    admit(peer.connect(prefix+code,{reliable:true,serialization:'raw'}),key,me)
+   }
+  })
+  peer.on('connection',c=>{if(kind==='host'&&key===serial)accept(c,key);else c.close()})
+  peer.on('disconnected',()=>{
+   if(key!==serial||mode==='menu'||peer.destroyed)return
+   setTimeout(()=>{if(key===serial&&peer.disconnected&&!peer.destroyed)try{peer.reconnect()}catch{}},1800)
+  })
+  peer.on('error',e=>{if(key!==serial)return;if(mode==='menu'){if(kind==='guest'&&e.type!=='peer-unavailable')fallback(key,me);else if(!usingRelay)fail(statusMsg(e))}else if(mode==='host')toast('Room signaling interrupted. Existing players can continue.')})
+ }catch(e){if(key===serial)fail(kind==='solo'?'The engine could not start. Reload the game.':statusMsg(e))}
+}
+$('join').innerHTML=icon('link')+'Join room'
+$('solo').innerHTML=icon('play',16)+'Play solo'
+$('join').onclick=()=>{joinUI(true);$('code').focus()}
+$('cancel').onclick=()=>quit()
+$('solo').onclick=()=>begin('solo')
+$('start').onsubmit=e=>{
+ e.preventDefault();if(busy)return
+ if(!joining){begin('host');return}
+ const room=readCode($('code').value)
+ if(!room){$('status').textContent='Enter an eight-character room code or invite link.';return}
+ begin('guest',room)
+}
+const roomHash=readCode(location.hash||location.search)
+joinUI(!!roomHash,roomHash)
+window.addEventListener('hashchange',()=>{if(mode==='menu'){const room=readCode(location.hash);joinUI(!!room,room)}})
+
+function steer(){
+ if(!snap||$('panel').open)return {a:-1,boost:false}
+ const has=(...keys)=>keys.some(k=>held.has(k))
+ const x=Number(has('ArrowRight','KeyD'))-Number(has('ArrowLeft','KeyA'))
+ const y=Number(has('ArrowDown','KeyS'))-Number(has('ArrowUp','KeyW'))
+ if(x||y)aim=turn(x,y)
+ return {a:aim,boost:press||has('Space','ShiftLeft','ShiftRight')}
+}
+const controls=['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','KeyW','KeyA','KeyS','KeyD','Space','ShiftLeft','ShiftRight']
+window.addEventListener('keydown',e=>{
+ if(mode==='menu'||$('panel').open)return
+ if(e.code==='KeyV'&&!e.ctrlKey&&!e.metaKey&&!e.altKey){if(!e.repeat)$('systemToggle').click();return}
+ if(e.key==='Escape'){$(trace?'scopeClose':'leave').click();return}
+ if(e.target.id==='cursor'&&['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.code))return
+ if(controls.includes(e.code)){e.preventDefault();held.add(e.code);lastInput=performance.now()}
+})
+window.addEventListener('keyup',e=>held.delete(e.code))
+window.addEventListener('blur',()=>{held.clear();press=false;finger=null;$('pad').hidden=true})
+function pointer(e){
+ if(mode==='menu'||$('panel').open)return
+ let u,v
+ if(e.pointerType==='mouse'){
+  if(!cam)return
+  u=e.clientX-W/2-(snap[base(self)+9]/10-cam.x)*screenZoom
+  v=e.clientY-H/2-(snap[base(self)+10]/10-cam.y)*screenZoom
+ }else{
+  if(!finger||finger.id!==e.pointerId)return
+  u=e.clientX-finger.x;v=e.clientY-finger.y
+  const m=Math.max(1,Math.hypot(u,v)/32)
+  $('pad').firstChild.style.transform='translate('+u/m+'px,'+v/m+'px)'
+ }
+ if(Math.hypot(u,v)>6){aim=turn(u,v);lastInput=performance.now()}
+}
+arena.onpointermove=pointer
+arena.onpointerdown=e=>{
+ if(mode==='menu'||e.button!==0)return
+ arena.setPointerCapture(e.pointerId)
+ if(e.pointerType==='mouse')press=true
+ else{
+  finger={id:e.pointerId,x:e.clientX,y:e.clientY}
+  $('pad').hidden=false;$('pad').style.left=e.clientX+'px';$('pad').style.top=e.clientY+'px'
+ }
+ pointer(e)
+}
+arena.onpointerup=arena.onpointercancel=arena.onlostpointercapture=e=>{
+ if(e.pointerType==='mouse')press=false
+ else if(finger?.id===e.pointerId){finger=null;$('pad').hidden=true}
+}
+$('boost').onpointerdown=e=>{e.preventDefault();$('boost').setPointerCapture(e.pointerId);press=true}
+$('boost').onlostpointercapture=$('boost').onpointercancel=$('boost').onpointerup=()=>press=false
+function clock(key){
+ let due=performance.now(),running=false
+ simTimer=setInterval(async()=>{
+  if(running||key!==serial||performance.now()<due)return
+  running=true
+  try{
+   for(const task of actions.splice(0)){await task();if(key!==serial)return}
+   const now=performance.now(),move=steer(),wishes=Array(16).fill(0)
+   for(let i=0;i<CAP;i++){
+    const a=local.state,b=base(i)
+    if(!a[b])continue
+    const remote=peers.get(i),signal=i===0?move:remote&&now-remote.heard<1500?remote:null
+    const auto=!signal||signal.a<0
+    wishes[i*2]=auto?(stepCount%4===0?bot(a,i):a[b+6]):signal.a
+    wishes[i*2+1]=signal&&(signal.boost||signal.dash)?1:0
+   }
+   const began=trace&&performance.now()
+   await local.step(wishes)
+   const elapsed=began==null?null:performance.now()-began
+   if(key!==serial)return
+   old=snap;snap=local.state.slice();lastFrame=performance.now()
+   stepCount++
+   let payload=0
+   if(mode==='host'&&peers.size&&stepCount%2===0){
+    const buf=packet(snap)
+    for(const d of peers.values())if(d.ready&&!d.link.relay&&(d.link.dataChannel?.bufferedAmount||0)<56000&&d.link.open){if(write(d.link,buf))payload+=buf.byteLength}
+    if(stepCount%6===0&&relay?.frame(buf))payload+=buf.byteLength
+   }
+   trace?.sample(elapsed,payload,move,stepCount%4===1)
+   due=Math.max(due+1000/30,now-40)
+  }catch(e){if(key===serial)fail('Match interrupted. Please start again.')}
+  finally{running=false}
+ },8)
+}
+function hud(t){
+ const h=base(self),s=snap,score=s[h+3]
+ $('score').textContent=score
+ if(s[h+4]>best){best=s[h+4];save()}
+ $('best').textContent='BEST '+best
+ $('meter').firstChild.style.transform='scaleX('+s[h+8]/100+')'
+ if(!didGuide&&(lastInput||t-liveSince>8500)){didGuide=true;$('guide').hidden=true}
+ if(s[h+1]){
+  $('respawn').hidden=false
+  $('respawn').firstChild.textContent='Burst by '+(roster[s[h+15]]?.name||'a rival')
+  $('respawn').lastChild.textContent='Back in '+(s[h+1]/30).toFixed(1)+' s'
+  lastDeath=t
+ }else if(lastDeath){$('respawn').hidden=true;lastDeath=0;aim=-1}
+ const ranks=roster.map((p,i)=>({p,i,h:base(i)})).filter(r=>r.p&&s[r.h]).sort((a,b)=>s[b.h+3]-s[a.h+3]||a.i-b.i)
+ const key=ranks.map(r=>r.i+':'+s[r.h+3]+':'+r.p.name+':'+r.p.color+':'+r.p.human).join('.')
+ if(key!==hud.key){
+  hud.key=key
+  $('scores').replaceChildren(...ranks.map(({p,i,h})=>{
+   const d=document.createElement('div'),dot=document.createElement('i'),who=document.createElement('span'),n=document.createElement('b')
+   dot.style.background=colors[p.color];who.className='who'
+   if(i===self)d.className='me'
+   who.textContent=i===self?'You':p.name;n.textContent=s[h+3];d.append(dot,who)
+   if(!p.human){const robot=document.createElement('small');robot.textContent='BOT';d.append(robot)}
+   d.append(n);return d
+  }))
+ }
+ radar(s,self,roster)
+}
+function draw(t){
+ requestAnimationFrame(draw)
+ if(mode==='menu'){
+  if(t-lastDraw<(prefersCalm?1000:40)&&lastDraw>0)return
+  lastDraw=t;lobbyPaint(prefersCalm?0:t);return
+ }
+ if(!snap)return
+ if(mode==='guest'&&t-lastFrame>16000){fail('Lost contact with the host. Ask them to reopen the room.');return}
+ if(mode==='guest'&&t-connectionTime>32){connectionTime=t;const move=steer();if(write(conn,{t:'turn',...move}))trace?.sent(move)}
+ render(snap,old,Math.max(0,Math.min(1,(t-lastFrame)/(mode==='guest'?(usingRelay?200:66.67):33.33))),self,roster,t)
+ trace?.paint()
+ if(t-lastUI>110){lastUI=t;hud(t);trace?.hud()}
+}
+window.addEventListener('pagehide',()=>owner?.destroy())
+requestAnimationFrame(draw)
+if('serviceWorker' in navigator&&location.protocol==='https:'&&location.hostname==='love-snake.akeyo.io')navigator.serviceWorker.register('sw.js').catch(()=>{})
+</script><script src="rules.js"></script><script src="scope.js"></script>
+</body></html>

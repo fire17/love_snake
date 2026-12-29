@@ -17,7 +17,7 @@ function mottled(w,h,step){
  return sky
 }
 function resize(){
- W=innerWidth;H=innerHeight;D=Math.min(2,devicePixelRatio||1)
+ W=arena.clientWidth;H=arena.clientHeight;D=Math.min(2,devicePixelRatio||1)
  arena.width=W*D;arena.height=H*D
  ctx.setTransform(D,0,0,D,0,0);paper=mottled(W,H,48)
 }

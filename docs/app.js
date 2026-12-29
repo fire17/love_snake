@@ -31,6 +31,8 @@ let color=Number.isInteger(profile.color)&&colors[profile.color]?profile.color:0
 let best=Number.isInteger(profile.best)?profile.best:0
 $('nickname').value=clean(profile.name)||randomName()
 function save(){try{localStorage.setItem('love-snake.profile',JSON.stringify({color,name:clean($('nickname').value),best}))}catch{}}
+var scopeView
+let trace=null
 let mode='menu',code='',self=0,owner=null,conn=null,local=null,peers=new Map(),roster=[],serial=0,simTimer,liveSince=0,lastFrame=0,lastDraw=0,lastUI=0,old=null,snap=null
 let aim=-1,press=false,held=new Set(),finger=null,lastInput=0,waiting=null,busy=false,actions=[],timer,toastTime,connectionTime=0,lastDeath=0,stepCount=0,didGuide=false,joining=false
 const prefersCalm=matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -122,6 +124,7 @@ function spinner(on){
  if(on){$('cancel').hidden=false;$('status').textContent=joining?'Connecting to the host…':'Opening the arena…'}
 }
 function quit(message=''){
+ scopeView?.leave()
  serial++;clearInterval(simTimer);clearTimeout(timer);clearTimeout(fallbackTimer);relay?.close();relay=null;usingRelay=false
  mode='menu';closePanel();$('world').hidden=true;$('lobby').hidden=false;$('signature').hidden=false
  const p=owner;owner=null;conn=null;peers.clear();p?.destroy();hud.key=''
@@ -139,6 +142,7 @@ function enter(kind){
  $('invite').hidden=kind==='solo';$('respawn').hidden=true;$('guide').hidden=false
  $('guide').textContent=matchMedia('(pointer:coarse)').matches?'Drag to steer · Hold ⚡ to boost':'Move or use arrows to steer · Hold space to boost'
  liveSince=performance.now();lastUI=0;didGuide=false
+ scopeView?.entered()
  if(code)try{history.replaceState(null,'','#room='+code)}catch{}
 }
 function statusMsg(e){
@@ -146,7 +150,11 @@ function statusMsg(e){
  if(e.type==='unavailable-id')return 'That room code was taken. Create a new room.'
  return 'Could not establish an online room. Try a different network or play solo.'
 }
-function write(c,msg){try{if(c?.open)c.send(typeof msg==='string'||msg instanceof ArrayBuffer?msg:JSON.stringify(msg))}catch{c?.close()}}
+function write(c,msg){
+ try{if(c?.open){c.send(typeof msg==='string'||msg instanceof ArrayBuffer?msg:JSON.stringify(msg));return true}}
+ catch{c?.close()}
+ return false
+}
 const bots=['Noodle','Mochi','Peach','Jelly','Wisp','Kiwi','Pip','Zuzu']
 const robot=i=>({name:bots[i],human:false,color:i})
 function human(name,wish,index){
@@ -188,7 +196,7 @@ function accept(c,key){
     list();write(c,packet(local.state));toast(roster[seat].name+' joined')
    })
   }else if(control&&m.t==='turn'&&Number.isInteger(m.a)&&m.a>=-1&&m.a<1024){
-   control.a=m.a;control.dash=m.boost===true;control.heard=performance.now()
+   control.a=m.a;control.dash=m.boost===true;control.heard=performance.now();trace?.remote()
   }
  })
  function drop(){
@@ -225,7 +233,7 @@ function admit(c,key,me){
    const f=unpack(data)
    if(!f||!roster[self]||f[base(self)]!==1)return
    if(mode!=='guest')enter('guest')
-   old=snap;snap=f;lastFrame=performance.now();return
+   old=snap;snap=f;lastFrame=performance.now();trace?.sample(null,data.byteLength);return
   }
   if(typeof data!=='string'||data.length>2048)return
   let m;try{m=JSON.parse(data)}catch{return}
@@ -318,7 +326,9 @@ function steer(){
 const controls=['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','KeyW','KeyA','KeyS','KeyD','Space','ShiftLeft','ShiftRight']
 window.addEventListener('keydown',e=>{
  if(mode==='menu'||$('panel').open)return
- if(e.key==='Escape'){$('leave').click();return}
+ if(e.code==='KeyV'&&!e.ctrlKey&&!e.metaKey&&!e.altKey){if(!e.repeat)$('systemToggle').click();return}
+ if(e.key==='Escape'){$(trace?'scopeClose':'leave').click();return}
+ if(e.target.id==='cursor'&&['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.code))return
  if(controls.includes(e.code)){e.preventDefault();held.add(e.code);lastInput=performance.now()}
 })
 window.addEventListener('keyup',e=>held.delete(e.code))
@@ -371,15 +381,19 @@ function clock(key){
     wishes[i*2]=auto?(stepCount%4===0?bot(a,i):a[b+6]):signal.a
     wishes[i*2+1]=signal&&(signal.boost||signal.dash)?1:0
    }
+   const began=trace&&performance.now()
    await local.step(wishes)
+   const elapsed=began==null?null:performance.now()-began
    if(key!==serial)return
    old=snap;snap=local.state.slice();lastFrame=performance.now()
    stepCount++
+   let payload=0
    if(mode==='host'&&peers.size&&stepCount%2===0){
     const buf=packet(snap)
-    for(const d of peers.values())if(d.ready&&!d.link.relay&&(d.link.dataChannel?.bufferedAmount||0)<56000)write(d.link,buf)
-    if(stepCount%6===0)relay?.frame(buf)
+    for(const d of peers.values())if(d.ready&&!d.link.relay&&(d.link.dataChannel?.bufferedAmount||0)<56000&&d.link.open){if(write(d.link,buf))payload+=buf.byteLength}
+    if(stepCount%6===0&&relay?.frame(buf))payload+=buf.byteLength
    }
+   trace?.sample(elapsed,payload,move,stepCount%4===1)
    due=Math.max(due+1000/30,now-40)
   }catch(e){if(key===serial)fail('Match interrupted. Please start again.')}
   finally{running=false}
@@ -421,9 +435,10 @@ function draw(t){
  }
  if(!snap)return
  if(mode==='guest'&&t-lastFrame>16000){fail('Lost contact with the host. Ask them to reopen the room.');return}
- if(mode==='guest'&&t-connectionTime>32){connectionTime=t;write(conn,{t:'turn',...steer()})}
+ if(mode==='guest'&&t-connectionTime>32){connectionTime=t;const move=steer();if(write(conn,{t:'turn',...move}))trace?.sent(move)}
  render(snap,old,Math.max(0,Math.min(1,(t-lastFrame)/(mode==='guest'?(usingRelay?200:66.67):33.33))),self,roster,t)
- if(t-lastUI>110){lastUI=t;hud(t)}
+ trace?.paint()
+ if(t-lastUI>110){lastUI=t;hud(t);trace?.hud()}
 }
 window.addEventListener('pagehide',()=>owner?.destroy())
 requestAnimationFrame(draw)

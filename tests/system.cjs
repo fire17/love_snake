@@ -1,0 +1,77 @@
+const {chromium}=require(process.env.PLAYWRIGHT_CORE||'playwright-core')
+const assert=require('node:assert/strict')
+const url=process.env.SCOPE_URL||new URL('system.html',process.env.GAME_URL||'http://127.0.0.1:51983/').href
+;(async()=>{
+ const browser=await chromium.launch({executablePath:process.env.CHROME,timeout:120000,args:['--disable-background-networking']})
+ const errors=[]
+ try{
+  const p=await browser.newPage({viewport:{width:1360,height:850}})
+  p.setDefaultTimeout(45000)
+  p.on('pageerror',e=>{console.log(e.message.slice(0,180));errors.push(e.message)})
+  await p.goto(url)
+  await p.waitForFunction(()=>mode==='solo'&&snap[0]>40&&Number($('rate1').textContent)>0)
+  const tick=()=>p.evaluate(()=>snap[0])
+  const start=await tick()
+  const full=await p.evaluate(()=>[W,H,innerWidth,$('system').getBoundingClientRect().left])
+  assert.equal(full[0],Math.round(full[3]))
+  assert.ok(full[0]<full[2])
+  await p.keyboard.down('ArrowRight')
+  await p.keyboard.down('Space')
+  await p.waitForFunction(()=>$('data-input').textContent==='0° · Boost')
+  await p.keyboard.up('Space');await p.keyboard.up('ArrowRight')
+  await p.click('#freeze')
+  const fixed=await p.textContent('#data-core')
+  await p.waitForFunction(n=>snap[0]>n+10,await tick())
+  assert.equal(await p.textContent('#data-core'),fixed)
+  await p.evaluate(()=>{const el=$('cursor');el.value=0;el.dispatchEvent(new Event('input'))})
+  assert.notEqual(await p.textContent('#data-core'),fixed)
+  await p.click('#sourceButton')
+  assert.match(await p.textContent('#codeView'),/pub fn step\(/)
+  await p.click('#rulesTab');await p.click('#node-grow')
+  assert.match(await p.textContent('#codeView'),/priv fn grow\(/)
+  await p.click('#sourceButton')
+  await p.click('#freeze')
+  await p.waitForFunction(()=>$('liveTag').textContent==='Live')
+  console.log('PASS real steering, boost, advancing match while trace held, scrubbing and Love source')
+  await p.keyboard.press('v')
+  assert.ok(await p.evaluate(()=>!trace&&W===innerWidth))
+  await p.keyboard.press('v')
+  await p.waitForFunction(()=>!!trace&&$('data-core')?.textContent.includes('Tick'))
+  assert.ok((await tick())>start)
+  await p.setViewportSize({width:390,height:844})
+  await p.waitForFunction(()=>W===390&&H<400)
+  await p.waitForFunction(()=>$('records').children.length>1)
+  await p.evaluate(()=>$('records').firstChild.click())
+  assert.equal(await p.textContent('#liveTag'),'Inspect')
+  await p.click('#scopeClose')
+  assert.ok(await p.evaluate(()=>mode==='solo'&&!trace&&W===innerWidth&&H===innerHeight))
+  await p.click('#leave');await p.click('#confirm');await p.click('#systemToggle')
+  await p.waitForFunction(()=>mode==='solo'&&!!trace&&stepCount>4)
+  console.log('PASS toggle during match, mobile playfield, event jump and lobby entry')
+  await p.click('#node-state')
+  assert.match(await p.textContent('#values'),/energy/)
+  // Force a genuine simultaneous collision through the local Wasm step.
+  // Nothing is injected into the trace, the renderer or the event list.
+  await p.click('#filter button:last-child')
+  const generation=await p.evaluate(()=>{
+   const a=local.state
+   for(const i of [0,1]){
+    const b=base(i)
+    a[b+1]=a[b+13]=0
+    a[b+9]=12000;a[b+10]=8000
+   }
+   return a[base(0)+12]
+  })
+  await p.waitForFunction(()=>$('records').innerText.includes('You hit'))
+  await p.evaluate(()=>Array.from($('records').children).find(el=>el.innerText.includes('You hit')).click())
+  assert.equal(await p.isVisible('#past'),true)
+  assert.match(await p.textContent('#moment'),/You hit/)
+  assert.match(await p.textContent('#values'),/[2-8] new bursts/)
+  await p.waitForFunction(n=>snap[base(0)+12]!==n,generation)
+  await p.click('#freeze')
+  await p.click('#filter button:nth-child(2)')
+  await p.waitForFunction(()=>$('records').innerText.includes('respawn'))
+  console.log('PASS simultaneous collision, historical map, event filters and live respawn')
+  assert.deepEqual(errors,[])
+ }finally{await browser.close()}
+})()

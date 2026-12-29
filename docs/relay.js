@@ -34,6 +34,7 @@ function gameRelay(room,host,onConnection,onError){
    const box=await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:utf.encode(outTopic)},key,join(header,data))
    mqtt(48,join(field(outTopic),iv,new Uint8Array(box)))
   }).catch(lost)
+  return true
  }
  function makeLink(peer){
   let events={},lastAim='',lastSent=0
@@ -144,5 +145,5 @@ function gameRelay(room,host,onConnection,onError){
   if(links.size)send(host?'0000000000000000':id,'bye')
   writing.finally(close)
  }
- return {close:leave,frame:buf=>{if(host&&links.size)send('0000000000000000',buf)}}
+ return {close:leave,frame:buf=>{if(host&&links.size)return send('0000000000000000',buf)}}
 }

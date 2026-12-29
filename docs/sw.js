@@ -1,8 +1,9 @@
-const version='love-snake-2'
-const files=['/','/index.html','/game.css','/title.svg','/mark.svg','/app.js','/relay.js','/engine.js','/paint.js','/snake.wasm','/vendor/peerjs.min.js','/vendor/qr.min.js','/vendor/space.woff2','/manifest.webmanifest','/icon192.png','/icon512.png']
+const version='love-snake-3'
+const files=['/','/index.html','/system.html','/scope.js','/rules.js','/scope.css','/game.css','/title.svg','/mark.svg','/app.js','/relay.js','/engine.js','/paint.js','/snake.wasm','/vendor/peerjs.min.js','/vendor/qr.min.js','/vendor/space.woff2','/manifest.webmanifest','/icon192.png','/icon512.png']
 self.addEventListener('install',event=>event.waitUntil((async()=>{
  const cache=await caches.open(version)
  await cache.addAll(files.map(path=>new Request(path,{cache:'reload'})))
+ await self.skipWaiting()
 })()))
 self.addEventListener('activate',event=>event.waitUntil((async()=>{
  for(const k of await caches.keys())if(k.startsWith('love-snake-')&&k!==version)await caches.delete(k)
