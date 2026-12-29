@@ -1,0 +1,24 @@
+name: Internet room check
+on:
+  workflow_dispatch:
+    inputs:
+      code:
+        description: Eight-character code of a temporary test room
+        type: string
+        required: true
+permissions:
+  contents: read
+jobs:
+  remote-player:
+    timeout-minutes: 4
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: npm install --no-save --ignore-scripts --no-audit --no-fund playwright-core@1.55.1
+      - name: Join from Linux and verify a steering round trip
+        env:
+          ROOM: ${{ inputs.code }}
+          CHROME: /usr/bin/google-chrome
+        run: node tests/internet.cjs
