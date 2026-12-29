@@ -7,10 +7,17 @@ const assert=require('node:assert/strict')
  try{
   const p=await b.newPage()
   const game='https://love-snake.akeyo.io/'
-  await p.goto('http://love_snake.akeyo.io/#room=TESTABCD')
+  // A browser can block HTTP before the redirect script runs. Verify the
+  // actual HTTP response independently and launch from the secure address.
+  const alias=await p.request.get('http://love_snake.akeyo.io/')
+  assert.ok(alias.ok())
+  const html=await alias.text()
+  assert.ok(html.includes("location.replace('https://love-snake.akeyo.io/'+location.search+location.hash)"))
+  console.log('PASS HTTP endpoint serves redirect script. HTTPS-only browsers must use the hyphen URL.')
+  await p.goto(game+'#room=TESTABCD')
   await p.waitForURL(game+'#room=TESTABCD')
   assert.equal(await p.inputValue('#code'),'TEST-ABCD')
-  console.log('PASS HTTP alias preserves room')
+  console.log('PASS secure room link opens the requested room')
   await p.click('#cancel')
   await p.evaluate(async()=>{await navigator.serviceWorker.ready})
   await p.waitForFunction(()=>!!navigator.serviceWorker.controller)
