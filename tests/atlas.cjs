@@ -28,7 +28,7 @@ const url=new URL('atlas.html',process.env.GAME_URL||'http://127.0.0.1:51987/').
   await click('#next')
   const tab=p.waitForEvent('popup');await click('#openGame')
   const g=await tab;g.setDefaultTimeout(20000)
-  await g.waitForFunction(()=>mode==='solo'&&stepCount>10)
+  await g.waitForSelector('#world'); await g.waitForFunction(()=>typeof mode!=='undefined'&&mode==='solo'&&stepCount>10)
   await p.waitForSelector('#rates strong')
   await g.keyboard.down('Space')
   await p.waitForFunction(()=>document.getElementById('details').innerText.indexOf('100%')<0)
