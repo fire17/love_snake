@@ -43,7 +43,8 @@ Use a Love checkout with `lovec` and its SDK on PATH. To run the already compile
 lovec check game
 lovec test game
 lovec build game --release --target wasm32-unknown --emit cdylib -o "$PWD/docs/snake.wasm"
-node build-view.cjs\n(cd atlas && node make.cjs)
+node build-view.cjs
+(cd atlas && node make.cjs)
 mac/build.sh
 node tests/parity.cjs build/snake.dylib
 python3 -m http.server 51983 --bind 127.0.0.1 --directory docs

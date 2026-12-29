@@ -19,7 +19,10 @@ jobs:
       - name: Check system view, pause, scrub, mobile and source
         if: always()
         run: node tests/system.cjs
-      - name: Verify standalone architecture viewer\n        if: always()\n        run: node tests/atlas.cjs\n      - name: Check share link, touch controls and room capacity
+      - name: Verify standalone architecture viewer
+        if: always()
+        run: node tests/atlas.cjs
+      - name: Check share link, touch controls and room capacity
         if: always()
         run: |
           node tests/browser.cjs
