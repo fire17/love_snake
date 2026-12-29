@@ -24,6 +24,9 @@ const shareURL=()=>origin+'#room='+code
 const prefix='love-snake-26a-'
 const stored=()=>{try{return JSON.parse(localStorage.getItem('love-snake.profile')||'{}')||{}}catch{return {}}}
 const profile=stored()
+$('appLink').hidden=native||!navigator.platform.startsWith('Mac')
+let fillBots=true,relay=null,fallbackTimer,usingRelay=false
+const forceRelay=new URLSearchParams(location.search).get('transport')==='relay'
 let color=Number.isInteger(profile.color)&&colors[profile.color]?profile.color:0
 let best=Number.isInteger(profile.best)?profile.best:0
 $('nickname').value=clean(profile.name)||randomName()
@@ -50,7 +53,7 @@ $('skin').onclick=()=>$('swatches').hidden=!$('swatches').hidden
 $('shuffle').innerHTML=icon('dice',23);$('shuffle').onclick=()=>$('nickname').value=randomName()
 $('expand').innerHTML=icon('expand',20)
 $('expand').onclick=async()=>{try{if(native){await bridge.postMessage({op:'fullscreen'});return}if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{toast('Use your browser’s full-screen control.')}}
-$('help').onclick=()=>modal('How to play','<p><b>Steer</b> with your mouse, arrow keys or WASD. On a phone, drag anywhere to turn.</p><p><b>Boost</b> with space, a held mouse button or the lightning button. Let go to recharge.</p><p>Collect sparks and grow. Make other snakes hit your trail. Your own trail is safe. Head-on collisions burst both snakes. You bounce off walls and respawn after a crash.</p><p><b>Rooms</b> support up to eight people. Bots fill spare seats. Anyone with the code can enter. The host keeps the room alive. Keep that tab open.</p><p>Room setup uses PeerJS Cloud and WebRTC. Peers may see connection information. Pick a nickname. Solo play needs no signaling.</p>')
+$('help').onclick=()=>modal('How to play','<p><b>Steer</b> with your mouse, arrow keys or WASD. On a phone, drag anywhere to turn.</p><p><b>Boost</b> with space, a held mouse button or the lightning button. Let go to recharge.</p><p>Collect sparks and grow. Make other snakes hit your trail. Your own trail is safe. Head-on collisions burst both snakes. You bounce off walls and respawn after a crash.</p><p><b>Rooms</b> support up to eight people. Bots fill spare seats. Anyone with the code can enter. The host keeps the room alive. Keep that tab open.</p><p>Rooms use PeerJS Cloud and WebRTC. Peers may see connection information. If direct play fails, the game can send encrypted game data via the public EMQX test broker. This experimental route may be slower or unavailable. Pick a nickname. Solo play needs no signaling.</p>'+(native?'':'<p>Add the game to your home screen from your browser. You can play solo offline after the first full load.</p><a class="download" href="Love-Snake-macOS-arm64.zip" download>Download for Mac · Apple silicon</a><p class="fine">Local build with an ad hoc signature. macOS may block this download.</p>'))
 $('close').onclick=closePanel
 $('panel').onclick=e=>{if(e.target===$('panel')){const r=$('panel').getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)closePanel()}}
 $('leave').innerHTML=icon('left',21)
@@ -61,11 +64,45 @@ $('leave').onclick=()=>{
 }
 $('boost').innerHTML=icon('boost',34)
 $('invite').innerHTML=icon('link')+'<span>Invite</span>'
+function updateCount(){
+ if($('count'))$('count').textContent=roster.filter(p=>p?.human).length+' of 8 players'
+}
+function setBots(on){
+ fillBots=on
+ const key=serial
+ actions.push(async()=>{
+  for(let i=1;i<6;i++){
+   if(key!==serial)return
+   if(roster[i]?.human||peers.has(i))continue
+   await local.seat(i,on?2:0)
+   if(key!==serial)return
+   roster[i]=on?robot(i):null
+  }
+  list()
+ })
+}
+function drawInvite(url){
+ if(typeof LoveQR!=='function')return
+ const qr=LoveQR(0,'M')
+ qr.addData(url);qr.make()
+ const c=$('qr'),n=qr.getModuleCount()
+ c.width=c.height=(n+8)*5
+ const pen=c.getContext('2d')
+ pen.fillStyle='white';pen.fillRect(0,0,c.width,c.height)
+ pen.fillStyle='#11132c'
+ for(let y=0;y<n;y++)for(let x=0;x<n;x++)if(qr.isDark(y,x))pen.fillRect((x+4)*5,(y+4)*5,5,5)
+ c.hidden=false
+}
 $('invite').onclick=()=>{
  const url=shareURL()
- modal('Invite friends','<p>Send the link or share the room code.</p><div class="big">'+showCode(code)+'</div><p id="count"></p><input id="linkField" readonly aria-label="Invite link"><button id="copy" class="primary">Copy invite link</button>'+(navigator.share?'<button id="systemShare">Share…</button>':'')+'<p>Anyone with this link can join. The room closes when the host leaves.</p>')
+ modal('Invite friends','<div class="ticket"><canvas hidden id="qr" aria-label="Scan to join"></canvas><div><small>ROOM CODE</small><div class="big">'+showCode(code)+'</div><p id="count"></p></div></div><input id="linkField" readonly aria-label="Invite link"><button id="copy" class="primary">Copy invite link</button>'+(navigator.share?'<button id="systemShare">Share…</button>':'')+(mode==='host'?'<label class="switch"><input type="checkbox" id="bots">Fill spare seats with bots</label>':'')+'<p class="fine">Scan the code or share the link. Anyone with it can join. The room closes when the host leaves.</p>')
  $('linkField').value=url;$('linkField').onclick=()=>$('linkField').select()
- $('count').textContent=roster.filter(p=>p?.human).length+' of 8 players'
+ updateCount()
+ if($('bots')){
+  $('bots').checked=fillBots
+  $('bots').onchange=e=>setBots(e.target.checked)
+ }
+ drawInvite(url)
  $('copy').onclick=async()=>{
   try{if(native)await bridge.postMessage({op:'copy',text:url});else await navigator.clipboard.writeText(url);$('copy').textContent='Copied!'}
   catch{$('linkField').select();$('copy').textContent=document.execCommand('copy')?'Copied!':'Select the link and copy'}
@@ -85,19 +122,19 @@ function spinner(on){
  if(on){$('cancel').hidden=false;$('status').textContent=joining?'Connecting to the host…':'Opening the arena…'}
 }
 function quit(message=''){
- serial++;clearInterval(simTimer);clearTimeout(timer)
+ serial++;clearInterval(simTimer);clearTimeout(timer);clearTimeout(fallbackTimer);relay?.close();relay=null;usingRelay=false
  mode='menu';closePanel();$('world').hidden=true;$('lobby').hidden=false;$('signature').hidden=false
  const p=owner;owner=null;conn=null;peers.clear();p?.destroy();hud.key=''
  aim=-1;press=false;held.clear();finger=null;$('pad').hidden=true
  snap=old=local=cam=null;actions=[];roster=[];waiting=null;self=0;lastInput=0;lastDeath=0;stepCount=0
- code='';spinner(false);joinUI(false);$('status').textContent=message
+ code='';fillBots=true;spinner(false);joinUI(false);$('status').textContent=message
  try{history.replaceState(null,'',location.pathname)}catch{}
 }
 function fail(message){quit(message||'We lost the connection. Try again.')}
 function enter(kind){
- mode=kind;spinner(false);clearTimeout(timer)
+ mode=kind;spinner(false);clearTimeout(timer);clearTimeout(fallbackTimer);$('status').textContent=''
  $('lobby').hidden=$('signature').hidden=true;$('world').hidden=false
- $('roomLabel').textContent=kind==='solo'?'Arena':kind==='host'?'Hosting':'Room'
+ $('roomLabel').textContent=kind==='solo'?'Arena':kind==='host'?'Hosting':usingRelay?'Relay':'Room'
  $('room').textContent=code?showCode(code):'Solo'
  $('invite').hidden=kind==='solo';$('respawn').hidden=true;$('guide').hidden=false
  $('guide').textContent=matchMedia('(pointer:coarse)').matches?'Drag to steer · Hold ⚡ to boost':'Move or use arrows to steer · Hold space to boost'
@@ -126,7 +163,7 @@ function recolor(){
  }
 }
 function list(){
- recolor()
+ recolor();updateCount()
  for(const [i,d] of peers)write(d.link,{t:'seats',you:i,roster})
 }
 function accept(c,key){
@@ -161,9 +198,10 @@ function accept(c,key){
   actions.push(async()=>{
    if(key!==serial)return
    const present=roster[id]
-   await local.seat(id,id<6?2:0)
+   const botSeat=id<6&&fillBots
+   await local.seat(id,botSeat?2:0)
    if(key!==serial)return
-   roster[id]=id<6?robot(id):null;list()
+   roster[id]=botSeat?robot(id):null;list()
    if(present?.human)toast(present.name+' left')
   })
  }
@@ -171,10 +209,17 @@ function accept(c,key){
 }
 function admit(c,key,me){
  conn=c
- c.on('open',()=>write(c,{t:'hello',...me}))
+ c.on('open',()=>{
+  const hello=()=>{
+   if(key!==serial||conn!==c||!c.open||mode!=='menu')return
+   write(c,{t:'hello',...me})
+   if(c.relay)setTimeout(hello,1700)
+  }
+  hello()
+ })
  c.on('data',receive)
  function receive(data){
-  if(key!==serial)return
+  if(key!==serial||conn!==c)return
   if(data instanceof Blob){data.arrayBuffer().then(buf=>receive(buf)).catch(()=>{});return}
   if(data instanceof ArrayBuffer){
    const f=unpack(data)
@@ -187,10 +232,29 @@ function admit(c,key,me){
   if(m?.t==='full'){fail('That room has eight players. Try another.');return}
   if(m?.t!=='seats'||!Array.isArray(m.roster)||m.roster.length!==CAP||!Number.isInteger(m.you)||m.you<1||m.you>=CAP)return
   if(m.roster.some(s=>s&&(!Number.isInteger(s.color)||!colors[s.color]||!clean(s.name))))return
-  self=m.you;roster=m.roster.map(s=>s?{name:clean(s.name),color:s.color,human:!!s.human}:null)
+  self=m.you;roster=m.roster.map(s=>s?{name:clean(s.name),color:s.color,human:!!s.human}:null);updateCount()
  }
- const gone=()=>{if(key===serial)fail('The host left or the connection closed.')}
+ const gone=()=>{
+  if(key!==serial||conn!==c)return
+  if(!c.relay&&mode==='menu'){fallback(key,me);return}
+  fail('The host left or the connection closed.')
+ }
  c.on('close',gone);c.on('error',gone)
+}
+function fallback(key,me){
+ if(key!==serial||mode!=='menu'||usingRelay)return
+ usingRelay=true
+ const oldLink=conn;conn=null;oldLink?.close()
+ $('status').textContent='Trying the encrypted relay…'
+ relay=gameRelay(code,false,c=>admit(c,key,me),()=>{
+  if(key===serial)fail('Could not reach the room. Check the code or try a different network.')
+ })
+}
+function standby(key){
+ if(key!==serial||mode!=='host')return
+ relay=gameRelay(code,true,c=>accept(c,key),()=>{
+  if(key===serial)setTimeout(()=>standby(key),45000)
+ })
 }
 async function begin(kind,room=''){
  if(busy)return
@@ -207,20 +271,24 @@ async function begin(kind,room=''){
    snap=local.state.slice();lastFrame=performance.now()
   }
   if(kind==='solo'){enter('solo');clock(key);return}
+  if(kind==='guest'&&(forceRelay||typeof RTCPeerConnection==='undefined')){fallback(key,me);return}
   if(typeof Peer!=='function'||typeof RTCPeerConnection==='undefined')throw Error('No WebRTC')
   const peer=kind==='host'?new Peer(prefix+code):new Peer()
   owner=peer
   peer.on('open',()=>{
    if(key!==serial||mode!=='menu')return
-   if(kind==='host'){enter('host');clock(key)}
-   else admit(peer.connect(prefix+code,{reliable:true,serialization:'raw'}),key,me)
+   if(kind==='host'){enter('host');clock(key);standby(key)}
+   else if(!usingRelay){
+    fallbackTimer=setTimeout(()=>fallback(key,me),4800)
+    admit(peer.connect(prefix+code,{reliable:true,serialization:'raw'}),key,me)
+   }
   })
   peer.on('connection',c=>{if(kind==='host'&&key===serial)accept(c,key);else c.close()})
   peer.on('disconnected',()=>{
    if(key!==serial||mode==='menu'||peer.destroyed)return
    setTimeout(()=>{if(key===serial&&peer.disconnected&&!peer.destroyed)try{peer.reconnect()}catch{}},1800)
   })
-  peer.on('error',e=>{if(key!==serial)return;if(mode==='menu')fail(statusMsg(e));else if(mode==='host')toast('Room signaling interrupted. Existing players can continue.')})
+  peer.on('error',e=>{if(key!==serial)return;if(mode==='menu'){if(kind==='guest'&&e.type!=='peer-unavailable')fallback(key,me);else if(!usingRelay)fail(statusMsg(e))}else if(mode==='host')toast('Room signaling interrupted. Existing players can continue.')})
  }catch(e){if(key===serial)fail(kind==='solo'?'The engine could not start. Reload the game.':statusMsg(e))}
 }
 $('join').innerHTML=icon('link')+'Join room'
@@ -309,7 +377,8 @@ function clock(key){
    stepCount++
    if(mode==='host'&&peers.size&&stepCount%2===0){
     const buf=packet(snap)
-    for(const d of peers.values())if(d.ready&&(d.link.dataChannel?.bufferedAmount||0)<56000)write(d.link,buf)
+    for(const d of peers.values())if(d.ready&&!d.link.relay&&(d.link.dataChannel?.bufferedAmount||0)<56000)write(d.link,buf)
+    if(stepCount%6===0)relay?.frame(buf)
    }
    due=Math.max(due+1000/30,now-40)
   }catch(e){if(key===serial)fail('Match interrupted. Please start again.')}
@@ -353,7 +422,7 @@ function draw(t){
  if(!snap)return
  if(mode==='guest'&&t-lastFrame>16000){fail('Lost contact with the host. Ask them to reopen the room.');return}
  if(mode==='guest'&&t-connectionTime>32){connectionTime=t;write(conn,{t:'turn',...steer()})}
- render(snap,old,Math.max(0,Math.min(1,(t-lastFrame)/(mode==='guest'?66.67:33.33))),self,roster,t)
+ render(snap,old,Math.max(0,Math.min(1,(t-lastFrame)/(mode==='guest'?(usingRelay?200:66.67):33.33))),self,roster,t)
  if(t-lastUI>110){lastUI=t;hud(t)}
 }
 window.addEventListener('pagehide',()=>owner?.destroy())

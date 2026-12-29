@@ -1,0 +1,28 @@
+const {chromium}=require(process.env.PLAYWRIGHT_CORE||'playwright-core')
+const {createHash}=require('node:crypto')
+const fs=require('node:fs')
+const assert=require('node:assert/strict')
+;(async()=>{
+ const b=await chromium.launch({executablePath:process.env.CHROME})
+ try{
+  const p=await b.newPage()
+  const game='https://love-snake.akeyo.io/'
+  await p.goto('http://love_snake.akeyo.io/#room=TESTABCD')
+  await p.waitForURL(game+'#room=TESTABCD')
+  assert.equal(await p.inputValue('#code'),'TEST-ABCD')
+  console.log('PASS HTTP alias preserves room')
+  await p.click('#cancel')
+  await p.evaluate(async()=>{await navigator.serviceWorker.ready})
+  await p.waitForFunction(()=>!!navigator.serviceWorker.controller)
+  const dl=await p.request.get(game+'Love-Snake-macOS-arm64.zip')
+  assert.ok(dl.ok())
+  const digest=bytes=>createHash('sha256').update(bytes).digest('hex')
+  assert.equal(digest(await dl.body()),digest(fs.readFileSync('docs/Love-Snake-macOS-arm64.zip')))
+  console.log('PASS Mac download matches local build')
+  await p.context().setOffline(true)
+  await p.reload()
+  await p.click('#solo')
+  await p.waitForFunction(()=>mode==='solo'&&stepCount>10)
+  console.log('PASS solo with network blocked')
+ }finally{await b.close()}
+})()

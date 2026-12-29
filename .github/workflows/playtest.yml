@@ -1,0 +1,26 @@
+name: Check published game
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    env:
+      CHROME: /usr/bin/google-chrome
+      GAME_URL: https://love-snake.akeyo.io/
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: npm install --no-save --ignore-scripts --no-audit --no-fund playwright-core@1.55.1
+      - name: Verify domain forwarding, binary download and offline play
+        run: node tests/offline.cjs
+      - name: Check share link, touch controls and room capacity
+        if: always()
+        run: |
+          node tests/browser.cjs
+          node tests/rooms.cjs
+      - name: Exercise the relay and disconnects
+        if: always()
+        run: RELAY=1 node tests/browser.cjs

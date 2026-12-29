@@ -95,3 +95,15 @@ dialog::backdrop{background:#0c0c24aa;backdrop-filter:blur(5px)}
 }
 @media(max-height:460px) and (min-width:620px){#front{display:grid;grid-template-columns:42% 44%;justify-content:center;gap:4px 15px}#logo{width:100%}#start{grid-column:2;grid-row:1/3;width:100%;margin-top:26px}#headline{grid-column:1}#status{grid-column:1/-1}}
 @media(display-mode:standalone){#expand{display:none}}
+#appLink,.download{color:#d6daf6;text-underline-offset:3px;pointer-events:auto}
+#appLink{margin-left:5px;border-left:1px solid #676780;padding-left:12px;text-decoration:none}
+#appLink:hover,.download:hover{color:var(--lime)}
+#detail .fine{font-size:13px;margin-bottom:0;color:#b4b8d4}
+.ticket{display:flex;align-items:center;gap:18px;margin-bottom:18px}
+.ticket small{color:#abb0d4;font-weight:700;font-size:11px;letter-spacing:1.5px}
+#detail .ticket .big{font-size:clamp(17px,5.2vw,26px);letter-spacing:1px}
+#detail #count{margin:3px 0 0;font-size:14px}
+#qr{width:min(32vw,138px);height:auto;image-rendering:pixelated;border-radius:12px}
+.switch{display:flex;gap:9px;align-items:center;margin-top:21px;cursor:pointer;font-size:15px}
+#detail #bots{margin:0;accent-color:var(--lime);width:19px;height:19px}
+@media(max-width:365px){.ticket{gap:10px}#qr{width:28vw}dialog{padding:18px}}

@@ -24,9 +24,9 @@
  <p id="status" role="status"></p>
 </section>
 </main>
-<footer id="signature"><span></span>Made with Love</footer>
+<footer id="signature"><span></span>Made with Love<a id="appLink" href="Love-Snake-macOS-arm64.zip" download hidden>Mac app ↓</a></footer>
 <div id="world" hidden>
- <div id="belt"><button id="leave" title="Leave arena" aria-label="Leave arena"></button><div class="roomGroup"><div id="roomInfo"><small id="roomLabel">Room</small><b id="room"></b></div><button id="invite" class="share"></button></div></div>
+ <div id="belt"><button id="leave" title="Leave arena" aria-label="Leave arena"></button><div class="roomGroup"><div id="roomInfo"><small id="roomLabel">Room</small><b id="room"></b></div><button id="invite" class="share" aria-label="Invite friends"></button></div></div>
  <section id="leaders"><h3>Standings</h3><div id="scores"></div></section>
  <div id="telemetry"><span class="heart">♥</span><b id="score">0</b><span id="best">BEST 0</span><div id="meter"><i></i></div></div>
  <div id="guide">Move to steer <span>·</span> Hold space to boost</div>
@@ -37,5 +37,5 @@
 </div>
 <div id="toast" role="status" hidden></div>
 <dialog id="panel"><div id="dialoghead"><h2 id="title"></h2><button id="close" aria-label="Close">×</button></div><section id="detail"></section></dialog>
-<script src="vendor/peerjs.min.js"></script><script src="engine.js"></script><script src="paint.js"></script><script src="app.js"></script>
+<script src="vendor/peerjs.min.js"></script><script src="vendor/qr.min.js"></script><script src="engine.js"></script><script src="paint.js"></script><script src="relay.js"></script><script src="app.js"></script>
 </body></html>
