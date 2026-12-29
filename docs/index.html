@@ -1,0 +1,41 @@
+<!DOCTYPE html><html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#11132c"><meta name="description" content="Grow a little longer, cut off your rivals and share a live snake room with friends. Up to 8 players.">
+<meta property="og:title" content="Love Snake"><meta property="og:description" content="A multiplayer snake arena. Share a link and dive in.">
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="mark.svg"><link rel="apple-touch-icon" href="icon192.png">
+<title>Love Snake</title>
+<script>if(location.host==='love_snake.akeyo.io')location.replace('https://love-snake.akeyo.io/'+location.search+location.hash)</script>
+<link rel="stylesheet" href="game.css">
+</head><body>
+<canvas id="arena" aria-label="Snake arena. Turn with the arrow keys or drag. Hold space to boost."></canvas>
+<div id="corner"><button id="help" aria-label="How to play" title="How to play">?</button><button id="expand" aria-label="Full screen" title="Full screen"></button></div>
+<main id="lobby">
+<section id="front">
+ <img id="logo" src="title.svg" alt="Love Snake">
+ <p id="headline">A shared arena for up to 8 players</p>
+ <form id="start">
+ <div class="field"><button id="skin" type="button" aria-label="Choose a color" title="Choose a color"><span class="face"><i></i><i></i></span></button><input id="nickname" autocomplete="off" spellcheck="false" maxlength="16" placeholder="Your name" aria-label="Player name"><button id="shuffle" type="button" aria-label="Random name" title="Random name"></button></div>
+ <div id="swatches" hidden></div>
+ <div id="codeEntry" hidden><input id="code" placeholder="Room code or link" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="250" aria-label="Room code or link"></div>
+ <button id="create" type="submit" class="primary">Create room</button>
+ <div class="split"><button id="join" type="button">Join room</button><button id="solo" type="button">Play solo</button></div>
+ <button id="cancel" type="button" hidden>Back</button>
+ </form>
+ <p id="status" role="status"></p>
+</section>
+</main>
+<footer id="signature"><span></span>Made with Love</footer>
+<div id="world" hidden>
+ <div id="belt"><button id="leave" title="Leave arena" aria-label="Leave arena"></button><div class="roomGroup"><div id="roomInfo"><small id="roomLabel">Room</small><b id="room"></b></div><button id="invite" class="share"></button></div></div>
+ <section id="leaders"><h3>Standings</h3><div id="scores"></div></section>
+ <div id="telemetry"><span class="heart">♥</span><b id="score">0</b><span id="best">BEST 0</span><div id="meter"><i></i></div></div>
+ <div id="guide">Move to steer <span>·</span> Hold space to boost</div>
+ <canvas id="mini" width="288" height="192" aria-label="Arena minimap"></canvas>
+ <button id="boost" aria-label="Boost"></button>
+ <div id="respawn" hidden><strong></strong><span></span></div>
+ <div id="pad" hidden><i></i></div>
+</div>
+<div id="toast" role="status" hidden></div>
+<dialog id="panel"><div id="dialoghead"><h2 id="title"></h2><button id="close" aria-label="Close">×</button></div><section id="detail"></section></dialog>
+<script src="vendor/peerjs.min.js"></script><script src="engine.js"></script><script src="paint.js"></script><script src="app.js"></script>
+</body></html>

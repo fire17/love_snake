@@ -1,0 +1,6 @@
+Package {
+    name: "snake"
+    src: "."
+    caps: []
+    ffi: Ffi { symbols: ["snake_*"] }
+}

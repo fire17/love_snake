@@ -1,0 +1,73 @@
+const {chromium}=require(process.env.PLAYWRIGHT_CORE||'playwright-core')
+const assert=require('node:assert/strict')
+const baseURL=process.env.GAME_URL||'http://127.0.0.1:51983/'
+const errors=[]
+const shot=(p,name)=>process.env.SCREENSHOTS?p.screenshot({path:process.env.SCREENSHOTS+'/'+name+'.png'}):null
+;(async()=>{
+ const b=await chromium.launch({executablePath:process.env.CHROME,args:['--disable-background-networking']})
+ let host,guest
+ async function screen(mobile=false){
+  const p=await b.newPage(mobile?{viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:1}:{viewport:{width:1330,height:804}})
+  p.on('pageerror',e=>{errors.push(e.message);console.log('JS',e.message.slice(0,160))})
+  p.on('console',m=>{if(m.type()==='error')console.log('ERR',m.text().slice(0,140))})
+  p.setDefaultTimeout(14500)
+  return p
+ }
+ const leave=async p=>{await p.click('#leave');await p.click('#confirm');await p.waitForSelector('#lobby')}
+ try{
+  host=await screen()
+  await host.goto(baseURL)
+  await host.evaluate(()=>document.fonts.ready)
+  await host.fill('#nickname','Nova')
+  await shot(host,'menu')
+  await host.click('#solo')
+  await host.waitForFunction(()=>mode==='solo'&&stepCount>10)
+  await host.keyboard.down('ArrowRight')
+  await host.keyboard.down('Space')
+  await host.waitForFunction(()=>snap[base(0)+6]===0&&snap[base(0)+8]<100)
+  await host.keyboard.up('Space');await host.keyboard.up('ArrowRight')
+  await shot(host,'solo')
+  await leave(host)
+  console.log('PASS solo, keyboard & boost')
+  await host.click('#create')
+  await host.waitForFunction(()=>mode==='host'&&stepCount>18)
+  await host.click('#invite')
+  const link=await host.inputValue('#linkField')
+  assert.match(link,/^https:\/\/love-snake\.akeyo\.io\/#room=[A-Z2-9]{8}$/)
+  await shot(host,'invite')
+  await host.click('#close')
+  guest=await screen(true)
+  await guest.goto(baseURL+new URL(link).hash)
+  await guest.fill('#nickname','Pip')
+  await guest.click('#skin')
+  await guest.click('#swatches button:nth-child(3)')
+  await shot(guest,'join')
+  await guest.click('#create')
+  await guest.waitForFunction(()=>mode==='guest'&&snap[0]>25)
+  await host.waitForFunction(()=>[...document.querySelectorAll('.who')].some(d=>d.textContent==='Pip'))
+  assert.equal(await guest.evaluate(()=>roster[0].name),'Nova')
+  assert.equal(await guest.evaluate(()=>roster[self].color),2)
+  const cdp=await guest.context().newCDPSession(guest)
+  const touch=(type,touchPoints)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints})
+  await touch('touchStart',[{x:100,y:445,id:1}])
+  await touch('touchMove',[{x:100,y:535,id:1}])
+  await host.waitForFunction(()=>peers.get(1)?.a===256)
+  await guest.waitForFunction(()=>snap[base(self)+6]===256)
+  await shot(guest,'mobile');await shot(host,'room')
+  await touch('touchEnd',[])
+  console.log('PASS link, guest, roster, mobile steer, snapshots')
+  await leave(guest)
+  await host.waitForFunction(()=>mode==='host'&&!peers.size&&snap[base(1)]===2)
+  await guest.click('#join')
+  await guest.fill('#code',await host.textContent('#room'))
+  await guest.click('#create')
+  await guest.waitForFunction(()=>mode==='guest')
+  await leave(host)
+  await guest.waitForFunction(()=>mode==='menu'&&document.querySelector('#status').textContent.length>0)
+  assert.deepEqual(errors,[])
+  console.log('PASS room code, seat reuse & host departure')
+ }catch(e){
+  for(const p of [host,guest])if(p)console.log(await p.evaluate(()=>[typeof mode,document.querySelector('#status')?.innerText,document.querySelector('#roomLabel')?.textContent,document.querySelector('#scores')?.innerText.slice(0,90)]))
+  throw e
+ }finally{await b.close()}
+})()

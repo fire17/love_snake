@@ -1,0 +1,33 @@
+namespace snake
+
+test "equal head contact eliminates both, preserving high scores" {
+    let a: [i32; 3180] = [0i32; 3180]
+    let c: [i32; 1024] = [0i32; 1024]
+    assert start(mut a, 871) == 1
+    a[17] = 0
+    a[321] = 0
+    a[13] = 5400
+    a[14] = 4500
+    a[317] = 5400
+    a[318] = 4500
+    a[8] = 100
+    assert step(mut a, c) == 1
+    assert a[5] == 72 && a[309] == 72 && a[15] == 1 && a[319] == 1
+    for _ in 0..72 { assert step(mut a, c) == 1 }
+    assert a[5] == 0 && a[309] == 0 && a[8] == 100 && a[17] > 0
+}
+
+test "a glint adds score and length, boost spends energy and bad steering cannot advance time" {
+    let a: [i32; 3180] = [0i32; 3180]
+    let c: [i32; 1024] = [0i32; 1024]
+    assert start(mut a, 71) == 1
+    a[2436] = a[13]
+    a[2437] = a[14]
+    a[2438] = 3
+    a[11] = 1
+    assert step(mut a, c) == 1 && a[7] >= 3 && a[6] >= 37 && a[12] == 98
+    a[10] = -1
+    assert step(mut a, c) == 0 && a[0] == 1
+    assert seat(mut a, 8, 1) == 0 && seat(mut a, 1, 9) == 0
+    assert seat(mut a, 5, 1) == 1 && a[1524] == 1
+}
