@@ -1,0 +1,31 @@
+system Glasshouse
+request heat Keep the plants cool above 24 degrees and turn the fan off when it gets cool again.
+input heat = 29
+state xo.fan = 0
+
+purpose read Deliver a temperature in degrees to the controller.
+purpose switchFan Start the fan only above the temperature limit.
+purpose motor Convert the fan setting into revolutions per minute.
+purpose gauge Show the current fan speed when it changes.
+
+process Sensor
+  service read on heat
+    emit temperature = value
+
+process Climate
+  mock switchFan on temperature
+    set xo.fan = value > 20
+  service switchFan on temperature
+    set xo.fan = value > 24
+
+process Ventilation
+  service motor on xo.fan
+    emit rpm = value * 300
+
+process Display
+  service gauge on rpm
+    emit speed = value
+
+test heat 29 -> speed 300
+test heat 18 -> xo.fan 0
+test heat 24 -> xo.fan 0

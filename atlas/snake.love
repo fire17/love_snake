@@ -1,0 +1,70 @@
+system Love Snake
+request boost Let me steer and boost without losing control when I run out of energy.
+request food Grow my snake and update my score when I eat.
+request impact When two snakes collide, show the burst and let me return.
+request guest Play with friends in one room and keep every board in sync.
+request pilot Fill empty seats with bots that steer themselves.
+
+input boost = 1
+input food = 3
+input impact = 1
+input guest = 90
+input pilot = 45
+state xo.energy = 100
+state xo.score = 0
+
+purpose steer Combine keyboard, mouse and touch into a steering request.
+purpose turn Turn the head and spend two energy for each boosted tick.
+purpose grow Convert food into points and extend the trail.
+purpose winner Test each head against other snakes after movement.
+purpose spawn Return a crashed player after 72 ticks with full energy.
+purpose render Draw the latest state between two simulation frames.
+purpose unpack Validate a heading from a guest before applying it.
+purpose packet Package the current world for the room.
+purpose bot Choose a course from food and nearby hazards.
+
+process Steering
+  mock steer on boost
+    emit thrust = value
+
+process BotPilots
+  mock bot on pilot
+    emit direction = value
+
+process Room
+  mock unpack on guest
+    emit direction = value
+
+process LoveEngine
+  mock turn on thrust
+    let cost = value * 2
+    when xo.energy >= cost
+    set xo.energy = xo.energy - cost
+    emit frame = xo.energy
+  mock heading on direction
+    emit frame = value
+  mock grow on food
+    set xo.score = xo.score + value
+    emit frame = xo.score
+  mock winner on impact
+    when value == 1
+    emit burst = 72
+  mock spawn on burst
+    let elapsed = value
+    set xo.energy = 100
+    set xo.score = 0
+    emit frame = elapsed
+
+process Canvas
+  mock render on frame
+    emit drawn = value
+
+process Broadcast
+  mock packet on frame
+    emit sent = value
+
+test boost 1 -> xo.energy 98
+test food 3 -> drawn 3
+test impact 1 -> burst 72
+test guest 90 -> sent 90
+test pilot 45 -> drawn 45

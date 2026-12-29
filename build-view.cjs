@@ -6,7 +6,7 @@ const read=file=>fs.readFileSync(file,'utf8')
 const write=(file,s)=>fs.writeFileSync(file,s)
 const rules=read('game/arena.blood')
 write('docs/rules.js','const ruleText='+JSON.stringify(rules)+'\n')
-let shell=read('docs/index.html').replace('<title>Love Snake</title>','<title>Love Snake · Live system</title>').replace('<body>','<body data-live>')
+let shell=read('atlas/classic.html').replace('<title>Love Snake</title>','<title>Love Snake · Live system</title>').replace('<body>','<body data-live>')
 for(const file of ['app','paint','relay']){
  shell=shell.replace('<script src="'+file+'.js"></script>',()=>'<script>\n'+read('docs/'+file+'.js')+'</script>')
 }

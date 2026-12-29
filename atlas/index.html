@@ -1,0 +1,33 @@
+<!doctype html><html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Love Atlas</title><meta name="theme-color" content="#0e1019">
+<style>@@CSS@@</style></head><body>
+<header>
+ <div id="brand"><svg viewBox="0 0 40 40" width="32" height="32" fill="none" stroke="currentColor" stroke-width="3"><path d="M20 35C14 30 3 23 3 13A9 9 0 0 1 20 9 9 9 0 0 1 37 13Q37 23 20 35Z"/><path d="M8 20h7l4-7 4 12 3-5h6" stroke-linejoin="round"/></svg>Love <em>Atlas</em></div>
+ <select id="project" aria-label="Choose a project"></select>
+ <nav id="modes"></nav>
+ <button title="Import a Love Flow file" id="import" aria-label="Open project"></button><input type=file id="upload" accept=".love,.txt" hidden>
+ <button id="edit" title="Edit this design"><i data-icon="code"></i><span>Design</span></button>
+</header>
+<main>
+ <section id="map">
+  <svg id="terrain" viewBox="0 0 1000 800" preserveAspectRatio="xMidYMid slice" aria-hidden="true"></svg>
+  <div id="crumbs"></div>
+  <div id="surface" tabindex="0" aria-label="Interactive system map">
+   <div id="scene"><svg id="edges"></svg><div id="stations"></div></div>
+  </div>
+  <div id="zoom"><button id="in" aria-label="Zoom in">+</button><button id="out" aria-label="Zoom out">−</button><button id="home" aria-label="Fit map"><i data-icon="fit"></i></button></div>
+  <div id="locator"></div>
+  <div id="assistant">
+    <div id="response" hidden><button id="dismiss" aria-label="Dismiss answer">×</button><div id="reply" dir="auto"></div></div>
+    <form id="ask"><i data-icon="spark"></i><input id="query" dir="auto" aria-label="Ask about this system" autocomplete="off" maxlength="500" placeholder="Ask about this map…"><button type="button" id="mic" title="RealTalk" aria-label="RealTalk"><i data-icon="mic"></i></button><button aria-label="Ask" id="send"><i data-icon="right"></i></button></form>
+  </div>
+ </section>
+ <aside id="rail"><section id="control"></section><section id="detail"></section></aside>
+</main>
+<dialog id="editor"><form id="change"><div class="row"><h2>Flow design</h2><button type="button" id="save">Save .love</button><button type="button" id="cancel">×</button></div><p>Declare a request on an input. Give a mock and a service the same name and ports to test both.</p><textarea id="source" spellcheck="false" wrap="off"></textarea><div class="row"><div id="error" role="alert"></div><button class="go">Build map</button></div></form></dialog>
+<dialog id="voice"><h2>RealTalk</h2><div id="voiceInfo"></div><div class="row"><button id="closeVoice">Cancel</button><button id="talk" class="go">Start talking</button></div></dialog>
+<script>const library=@@DATA@@</script>
+<script>@@RUNTIME@@</script>
+<script>@@MAIN@@</script>
+</body></html>

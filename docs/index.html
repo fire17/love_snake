@@ -5,11 +5,11 @@
 <link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="mark.svg"><link rel="apple-touch-icon" href="icon192.png">
 <title>Love Snake</title>
 <script>if(location.host==='love_snake.akeyo.io')location.replace('https://love-snake.akeyo.io/'+location.search+location.hash)</script>
-<link rel="stylesheet" href="game.css"><link rel="stylesheet" href="scope.css">
+<link rel="stylesheet" href="game.css"><link rel="stylesheet" href="link.css">
 </head><body>
 <div id="playfield">
 <canvas id="arena" aria-label="Snake arena. Turn with the arrow keys or drag. Hold space to boost."></canvas>
-<div id="corner"><button id="systemToggle" title="Live system (V)" aria-expanded="false" aria-controls="system"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="9" y="2" width="6" height="6" rx="1.5"/><rect x="2" y="16" width="6" height="6" rx="1.5"/><rect x="16" y="16" width="6" height="6" rx="1.5"/><path d="M12 8v4M5 16v-4h14v4"/></svg><span>System</span></button><button id="help" aria-label="How to play" title="How to play">?</button><button id="expand" aria-label="Full screen" title="Full screen"></button></div>
+<div id="corner"><button id="systemToggle" title="Open Love Atlas (V)"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="9" y="2" width="6" height="6" rx="1.5"/><rect x="2" y="16" width="6" height="6" rx="1.5"/><rect x="16" y="16" width="6" height="6" rx="1.5"/><path d="M12 8v4M5 16v-4h14v4"/></svg><span>System</span></button><button id="help" aria-label="How to play" title="How to play">?</button><button id="expand" aria-label="Full screen" title="Full screen"></button></div>
 <main id="lobby">
 <section id="front">
  <img id="logo" src="title.svg" alt="Love Snake">
@@ -37,33 +37,7 @@
  <div id="pad" hidden><i></i></div>
 </div>
 </div>
-<aside id="system" hidden aria-label="Live system">
- <header>
-  <h2>Live system</h2><span id="liveTag">Live</span>
-  <div class="layers"><button id="networkTab" aria-pressed="true">Flow</button><button id="rulesTab" aria-pressed="false">Rules</button></div>
-  <button id="scopeClose" aria-label="Close live system" title="Close (V)">×</button>
- </header>
- <section id="meters" aria-label="Measurements"></section>
- <section id="graph" aria-label="Data flow"></section>
- <section id="history">
-  <button id="freeze" title="Pause the trace only"></button>
-  <div id="scrub"><canvas id="marks" width="900" height="48"></canvas><input id="cursor" type="range" min="0" max="1" value="1" aria-label="Inspect recorded frame"></div>
-  <span id="offset"></span>
- </section>
- <div id="scopeBody">
-  <section id="replay"><canvas id="past" width="480" height="320" aria-label="Recorded arena"></canvas>
-   <div><small>RECORDED FRAME</small><strong id="moment"></strong><span id="momentData"></span><span>Game still live</span></div>
-  </section>
-  <section id="inspect">
-   <div class="inspectHead"><h3 id="functionName"></h3><button id="sourceButton" aria-expanded="false">&lt;/&gt; Source</button></div>
-   <div id="values"></div>
-   <p id="explain"></p>
-   <pre hidden id="codeView" tabindex="0"></pre>
-  </section>
-  <section id="events"><h3>Events <span class="layers" id="filter"><button aria-pressed="true">All</button><button aria-pressed="false">You</button><button aria-pressed="false">Bursts</button></span></h3><div id="records"></div></section>
- </div>
-</aside>
 <div id="toast" role="status" hidden></div>
 <dialog id="panel"><div id="dialoghead"><h2 id="title"></h2><button id="close" aria-label="Close">×</button></div><section id="detail"></section></dialog>
-<script src="vendor/peerjs.min.js"></script><script src="vendor/qr.min.js"></script><script src="engine.js"></script><script src="paint.js"></script><script src="relay.js"></script><script src="app.js"></script><script src="rules.js"></script><script src="scope.js"></script>
+<script src="vendor/peerjs.min.js"></script><script src="vendor/qr.min.js"></script><script src="engine.js"></script><script src="paint.js"></script><script src="relay.js"></script><script src="app.js"></script><script src="link.js"></script>
 </body></html>

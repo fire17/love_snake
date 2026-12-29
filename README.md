@@ -4,9 +4,13 @@
 
 Collect glowing food, grow a trail, and cut off other snakes. Up to eight people can share an arena. Your own tail is safe, the walls reflect you, and a head-on hit bursts both snakes. You return after 2.4 seconds.
 
-## [Open the live system](https://love-snake.akeyo.io/system.html)
+## [Open Love Atlas](https://love-snake.akeyo.io/atlas.html)
 
-Open **System** in the lobby for a solo run, or press **V** during a game. The arena and inspector use the same match. Pick a node to inspect its state and **Source**. Local players and room hosts can switch from **Flow** to **Rules** to explore movement, growth and contact resolution. Guests see their own turns, the host connection and received snapshots.
+Press **V** or **System** in the game to open another window. Follow a request, zoom through the proposed architecture, run its mock and inspect the running match. The viewer also accepts other Love Flow files. [Local edition with the RealTalk adapter](https://love-snake.akeyo.io/Love-Atlas.zip).
+
+## [Original combined inspector](https://love-snake.akeyo.io/system.html)
+
+The original combined inspector remains available from this heading. The arena and inspector use the same match. Pick a node to inspect its state and **Source**. Local players and room hosts can switch from **Flow** to **Rules** to explore movement, growth and contact resolution. Guests see their own turns, the host connection and received snapshots.
 
 Hold Space to boost, filter **Events** to **You**, and select the boost. Drag the timeline to inspect another frame. **Hold** pins up to 12 seconds of local history. The arena keeps running. **Live** catches up, and **V** or **×** closes the view and releases the buffer.
 
@@ -39,7 +43,7 @@ Use a Love checkout with `lovec` and its SDK on PATH. To run the already compile
 lovec check game
 lovec test game
 lovec build game --release --target wasm32-unknown --emit cdylib -o "$PWD/docs/snake.wasm"
-node build-view.cjs
+node build-view.cjs\n(cd atlas && node make.cjs)
 mac/build.sh
 node tests/parity.cjs build/snake.dylib
 python3 -m http.server 51983 --bind 127.0.0.1 --directory docs

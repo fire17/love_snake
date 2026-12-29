@@ -1,5 +1,5 @@
-const version='love-snake-3'
-const files=['/','/index.html','/system.html','/scope.js','/rules.js','/scope.css','/game.css','/title.svg','/mark.svg','/app.js','/relay.js','/engine.js','/paint.js','/snake.wasm','/vendor/peerjs.min.js','/vendor/qr.min.js','/vendor/space.woff2','/manifest.webmanifest','/icon192.png','/icon512.png']
+const version='love-snake-4'
+const files=['/','/index.html','/atlas.html','/link.css','/link.js','/system.html','/scope.js','/rules.js','/scope.css','/game.css','/title.svg','/mark.svg','/app.js','/relay.js','/engine.js','/paint.js','/snake.wasm','/vendor/peerjs.min.js','/vendor/qr.min.js','/vendor/space.woff2','/manifest.webmanifest','/icon192.png','/icon512.png']
 self.addEventListener('install',event=>event.waitUntil((async()=>{
  const cache=await caches.open(version)
  await cache.addAll(files.map(path=>new Request(path,{cache:'reload'})))

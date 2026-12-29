@@ -10,6 +10,8 @@ final class Game: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKScrip
     var state = [Int32](repeating: 0, count: 3180)
     var window: NSWindow!
     var browser: WKWebView!
+    var inspector:NSWindow?
+    var canvas:WKWebView?
     var steps = 0
     var openedRoom = false
     var ready = false
@@ -69,6 +71,32 @@ final class Game: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKScrip
         }
         var ok:UInt32 = 0
         switch op {
+        case "atlas":
+            if inspector == nil {
+                let panel = NSWindow(contentRect:NSRect(x:0,y:0,width:1190,height:790),styleMask:[.titled,.closable,.resizable,.miniaturizable],backing:.buffered,defer:false)
+                panel.title = "Love Atlas"
+                panel.isReleasedWhenClosed = false
+                panel.center()
+                let view = WKWebView()
+                panel.contentView = view
+                inspector = panel
+                canvas = view
+                if test { panel.alphaValue = 0.01 }
+                let url = URL(string:assets.appendingPathComponent("atlas.html").absoluteString + "#native")!
+                view.loadFileURL(url,allowingReadAccessTo:assets)
+            }
+            if test { inspector?.orderBack(nil) } else { inspector?.makeKeyAndOrderFront(nil) }
+            replyHandler(true,nil)
+            return
+        case "projection":
+            guard let view = canvas, inspector?.isVisible == true,
+                  let data = msg["data"] as? String, data.utf8.count < 180000 else {
+                replyHandler(false,nil)
+                return
+            }
+            view.callAsyncJavaScript("window.postMessage(JSON.parse(raw), '*')", arguments:["raw":data],in:nil,in:.page) { _ in }
+            replyHandler(true,nil)
+            return
         case "fullscreen":
             window.toggleFullScreen(nil)
             replyHandler(true,nil)
@@ -114,7 +142,7 @@ final class Game: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKScrip
             let code = CommandLine.arguments[i+1]
             guard code.range(of:"^[A-HJ-NP-Z2-9]{8}$",options:.regularExpression) != nil else { exit(3) }
             script += "$('join').click();$('code').value='\(code)';$('create').click()"
-        } else { script += "$('systemToggle').click()" }
+        } else { script += "$('solo').click();$('systemToggle').click()" }
         browser.evaluateJavaScript(script) { _,error in
             if let e = error { print(e);exit(1) }
             self.poll()
@@ -125,7 +153,7 @@ final class Game: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKScrip
             self.browser.evaluateJavaScript("""
                 (()=>{ if (mode==='guest') aim=768
                 return [native,mode,code,snap?.[0]||0,peers.size,$('status').textContent,typeof RTCPeerConnection,
-                        roster.filter(p=>p?.human).length,peers.get(1)?.a ?? -1, $('data-core')?.textContent || ''] })()
+                        roster.filter(p=>p?.human).length,peers.get(1)?.a ?? -1, trace ? 'Connected' : ''] })()
                 """) { result,error in
                 guard let a=result as? [Any], (a[0] as? Bool) == true,let m=a[1] as? String else {
                     print("No bridge",String(describing:error));exit(1)
@@ -138,8 +166,18 @@ final class Game: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKScrip
                 if m=="menu",let status=a[5] as? String, !status.hasSuffix("…") && !status.isEmpty {
                     print("Could not join",a);exit(1)
                 }
-                if (m=="solo" && self.steps>15 && (a[9] as? String ?? "").contains("Native")) || (m=="host" && self.steps>20 && (a[8] as? Int)==256) ||
+                if (m=="solo" && self.steps>15 && (a[9] as? String ?? "").contains("Connected")) || (m=="host" && self.steps>20 && (a[8] as? Int)==256) ||
                   (m=="guest" && (a[7] as? Int ?? 0)>1 && (a[3] as? Int ?? 0)>10) {
+                    if m == "solo", let view = self.canvas {
+                        view.evaluateJavaScript("document.getElementById('connect').innerText + ' ' + document.getElementById('tick').innerText") { value,_ in
+                            if let label = value as? String, label.contains("Native"), label.contains("#") {
+                                print("PASS native Love Atlas",label)
+                                exit(0)
+                            }
+                            self.poll()
+                        }
+                        return
+                    }
                     print("PASS",m,"native steps",self.steps,"RTC",a[6],"humans",a[7],"tick",a[3],"trace",a[9])
                     fflush(stdout)
                     DispatchQueue.main.asyncAfter(deadline:.now()+1.5) { exit(0) }

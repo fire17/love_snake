@@ -1,0 +1,2 @@
+#corner #systemToggle{width:auto;border-radius:22px;padding:0 13px;color:var(--mint);gap:6px;font-size:14px}
+@media(max-width:560px){body:has(#world:not([hidden])) #help,body:has(#world:not([hidden])) #expand{display:none}}

@@ -1,0 +1,27 @@
+system Print queue
+input job = { pages: 6, sets: 3 }
+state xo.printed = 0
+
+process Intake
+  service estimate on job
+    let n = value.pages * value.sets
+    emit ticket = { pages: value.pages, total: n }
+
+process Printer
+  service feed on ticket
+    when value.total <= 24
+    set xo.printed = xo.printed + value.total
+
+process Review
+  service flag on ticket
+    when value.total > 24
+    emit overflow = value.total - 24
+
+process Monitor
+  service board on xo.printed
+    emit counter = value
+
+test job { pages: 6, sets: 3 } -> ticket:total 18
+test job { pages: 8, sets: 3 } -> counter 24
+test job { pages: 9, sets: 3 } -> overflow 3
+test job { pages: 9, sets: 3 } -> xo.printed 0
